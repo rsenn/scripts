@@ -52,6 +52,41 @@
   },
   "rules": [
     {
+      "foreground": "#9B9B9BFF",
+      "background": "#0000EEFF",
+      "scope": "col_0000EEFF"
+    },
+    {
+      "foreground": "#F8F8F8FF",
+      "background": "#00CD00FF",
+      "scope": "col_00CD00FF"
+    },
+    {
+      "foreground": "#D5D5D5FF",
+      "background": "#CD00CDFF",
+      "scope": "col_CD00CDFF"
+    },
+    {
+      "foreground": "#EFEFEFFF",
+      "background": "#5C5CFFFF",
+      "scope": "col_5C5CFFFF"
+    },
+    {
+      "foreground": "#363636FF",
+      "background": "#CDCD00FF",
+      "scope": "col_CDCD00FF"
+    },
+    {
+      "foreground": "#101010FF",
+      "background": "#00CDCDFF",
+      "scope": "col_00CDCDFF"
+    },
+    {
+      "foreground": "#BDBDBDFF",
+      "background": "#CD0000FF",
+      "scope": "col_CD0000FF"
+    },
+    {
       "scope": "col_1C7F72FF",
       "background": "#1C7F72FF",
       "foreground": "#E0E0E0FF"
