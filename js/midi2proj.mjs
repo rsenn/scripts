@@ -1,0 +1,392 @@
+/* midi2proj.mjs: write a Qtractor session (.qts) and/or a Rosegarden
+ * project (.rg) for every MIDI file, wired to a Munt MT-32 port.
+ *
+ * ```sh
+ * qjsm midi2proj.mjs [--format qtractor,rosegarden] [--studio FILE]
+ *                    [--client "131:Munt MT-32"] [--port "0:Standard"]
+ *                    [--rg-connection "131:0 Munt MT-32: Standard (write)"]
+ *                    [midi-dir]
+ * ```
+ *
+ * writes <midi-dir>/qts/NAME.qts and <midi-dir>/rg/NAME.rg (midi-dir has
+ * the .mid files, directly or one level down). Rosegarden needs one track
+ * per MIDI channel, so the .rg files split every SMF track by channel; the
+ * studio (devices, connection) comes from rosegarden-studio.xml next to
+ * this script. Only the Qtractor sessions are limited to the first tempo.
+ */
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, statSync, realpathSync } from 'fs';
+import { join, resolve, basename, dirname } from 'path';
+
+const opt = { format: 'qtractor,rosegarden', client: '131:Munt MT-32', port: '0:Standard' };
+const rest = [];
+const args = process.argv.slice(2);
+
+for(let i = 0; i < args.length; i++)
+  if(args[i].startsWith('--')) opt[args[i].slice(2)] = args[++i];
+  else rest.push(args[i]);
+
+const root = resolve(rest[0] ?? '.');
+const formats = opt.format.split(',');
+const SR = 48000;
+const TPB = 960;
+const RG_TPB = 960;
+const RG_FIRST_INSTRUMENT = 2176; // channel 0 of the Munt device in the studio
+
+/* parse: header, tempo events and all channel/sysex events of a SMF.
+ *
+ *   ArrayBuffer  buf  the file
+ *
+ *   returns { div, tracks: [events], tempos: [[tick, us]], endTick, bpm }
+ *           event: { tick, kind, ch, a, b, data }
+ */
+function parse(buf) {
+  const u8 = new Uint8Array(buf);
+  const dv = new DataView(buf);
+  const ntrks = dv.getUint16(10);
+  const div = dv.getUint16(12);
+  const tracks = [];
+  const tempos = [];
+  let pos = 14, endTick = 0;
+
+  for(let t = 0; t < ntrks; t++) {
+    const end = pos + 8 + dv.getUint32(pos + 4);
+    const events = [];
+    let tick = 0, status = 0;
+
+    pos += 8;
+
+    const vlq = () => {
+      let v = 0, b;
+      do v = (v << 7) | ((b = u8[pos++]) & 0x7f);
+      while(b & 0x80);
+      return v;
+    };
+
+    while(pos < end) {
+      tick += vlq();
+      if(u8[pos] & 0x80) status = u8[pos++];
+      if(status == 0xff) {
+        const type = u8[pos++], len = vlq();
+        if(type == 0x51) tempos.push([tick, (u8[pos] << 16) | (u8[pos + 1] << 8) | u8[pos + 2]]);
+        pos += len;
+      } else if(status == 0xf0 || status == 0xf7) {
+        const len = vlq();
+        if(status == 0xf0) events.push({ tick, kind: 'sysex', data: u8.slice(pos, pos + len - (u8[pos + len - 1] == 0xf7 ? 1 : 0)) });
+        pos += len;
+      } else {
+        const hi = status & 0xf0, one = hi == 0xc0 || hi == 0xd0;
+        events.push({ tick, kind: hi, ch: status & 15, a: u8[pos], b: one ? 0 : u8[pos + 1] });
+        pos += one ? 1 : 2;
+      }
+    }
+    endTick = Math.max(endTick, tick);
+    tracks.push(events);
+    pos = end;
+  }
+  tempos.sort((x, y) => x[0] - y[0]);
+  return { div, tracks, tempos, endTick, bpm: Math.round((6e7 / (tempos[0]?.[1] || 500000)) * 100) / 100 };
+}
+
+/* ---- Qtractor ---- */
+
+/* qtractor: the .qts text for one file */
+function qtractor(file, m) {
+  const name = basename(file, '.mid');
+  const length = Math.ceil(((m.endTick / m.div) * 60 * SR) / m.bpm);
+  const tracks = m.tracks.map((_, i) => `  <track name="${m.tracks.length > 1 && !i ? 'setup' : name}" type="midi">
+   <properties>
+    <input-bus>Master</input-bus>
+    <output-bus>Master</output-bus>
+    <midi-omni>1</midi-omni>
+    <midi-channel>0</midi-channel>
+    <midi-bank-sel-method>0</midi-bank-sel-method>
+    <midi-drums>0</midi-drums>
+   </properties>
+   <state>
+    <mute>0</mute>
+    <solo>0</solo>
+    <record>0</record>
+    <monitor>0</monitor>
+    <gain>1</gain>
+    <panning>0</panning>
+   </state>
+   <view>
+    <height>96</height>
+    <background-color>#ccffff</background-color>
+    <foreground-color>#667f7f</foreground-color>
+   </view>
+   <controllers/>
+   <clips>
+    <clip name="${name}-${i}">
+     <properties>
+      <name>${name}-${i}</name>
+      <start>0</start>
+      <offset>0</offset>
+      <length>${length}</length>
+      <gain>1</gain>
+      <panning>0</panning>
+      <fade-in type="InQuad">0</fade-in>
+      <fade-out type="OutQuad">0</fade-out>
+     </properties>
+     <midi-clip>
+      <filename>${file}</filename>
+      <track-channel>${i}</track-channel>
+      <revision>0</revision>
+      <editor-pos>0,0</editor-pos>
+     </midi-clip>
+    </clip>
+   </clips>
+   <plugins>
+    <audio-output-bus>0</audio-output-bus>
+    <audio-output-auto-connect>1</audio-output-auto-connect>
+   </plugins>
+  </track>`).join('\n');
+
+  return `<!DOCTYPE qtractorSession>
+<session name="${name}" version="Qtractor 0.9.39">
+ <properties>
+  <directory>${join(root, 'qts')}</directory>
+  <description>generated by midi2proj.mjs from ${name}.mid</description>
+  <sample-rate>${SR}</sample-rate>
+  <tempo>${m.bpm}</tempo>
+  <ticks-per-beat>${TPB}</ticks-per-beat>
+  <beats-per-bar>4</beats-per-bar>
+  <beat-divisor>2</beat-divisor>
+ </properties>
+ <state>
+  <loop-start>0</loop-start>
+  <loop-end>0</loop-end>
+  <punch-in>0</punch-in>
+  <punch-out>0</punch-out>
+ </state>
+ <files>
+  <audio-list/>
+  <midi-list>
+   <file name="${name}.mid">${file}</file>
+  </midi-list>
+ </files>
+ <devices>
+  <audio-engine>
+   <audio-control>
+    <transport-mode>duplex</transport-mode>
+    <timebase>1</timebase>
+   </audio-control>
+   <audio-bus name="Master" mode="duplex">
+    <monitor>0</monitor>
+    <channels>2</channels>
+    <auto-connect>1</auto-connect>
+    <input-gain>1</input-gain>
+    <input-panning>0</input-panning>
+    <input-controllers/>
+    <input-plugins/>
+    <input-connects/>
+    <output-gain>1</output-gain>
+    <output-panning>0</output-panning>
+    <output-controllers/>
+    <output-plugins/>
+    <output-connects/>
+   </audio-bus>
+  </audio-engine>
+  <midi-engine>
+   <midi-control>
+    <mmc-mode>duplex</mmc-mode>
+    <mmc-device>127</mmc-device>
+    <spp-mode>duplex</spp-mode>
+    <clock-mode>none</clock-mode>
+   </midi-control>
+   <midi-bus name="Master" mode="duplex">
+    <monitor>0</monitor>
+    <input-gain>1</input-gain>
+    <input-panning>0</input-panning>
+    <input-controllers/>
+    <input-plugins>
+     <audio-output-bus>0</audio-output-bus>
+     <audio-output-auto-connect>1</audio-output-auto-connect>
+    </input-plugins>
+    <input-connects/>
+    <output-gain>1</output-gain>
+    <output-panning>0</output-panning>
+    <output-controllers/>
+    <output-plugins>
+     <audio-output-bus>0</audio-output-bus>
+     <audio-output-auto-connect>1</audio-output-auto-connect>
+    </output-plugins>
+    <output-connects>
+     <connect index="0">
+      <client>${opt.client}</client>
+      <port>${opt.port}</port>
+     </connect>
+    </output-connects>
+    <midi-map>
+     <midi-patch channel="0">
+      <midi-bank-sel-method>0</midi-bank-sel-method>
+     </midi-patch>
+    </midi-map>
+   </midi-bus>
+  </midi-engine>
+ </devices>
+ <tracks>
+  <view>
+   <pixels-per-beat>32</pixels-per-beat>
+   <horizontal-zoom>110</horizontal-zoom>
+   <vertical-zoom>100</vertical-zoom>
+   <snap-per-beat>4</snap-per-beat>
+   <edit-head>0</edit-head>
+   <edit-tail>0</edit-tail>
+  </view>
+${tracks}
+ </tracks>
+</session>
+`;
+}
+
+/* ---- Rosegarden ---- */
+
+let studioText;
+
+/* studio: the <studio> block with the Munt device, read once */
+function studio() {
+  if(studioText) return studioText;
+  const here = (() => {
+    try {
+      return dirname(realpathSync(import.meta.url.replace(/^file:\/\//, '')));
+    } catch(e) {
+      return dirname(import.meta.url.replace(/^file:\/\//, ''));
+    }
+  })();
+  const file = opt.studio ?? join(here, 'rosegarden-studio.xml');
+  studioText = new TextDecoder().decode(readFileSync(file));
+  if(opt['rg-connection']) studioText = studioText.replace(/connection="[^"]*Munt[^"]*"/, `connection="${opt['rg-connection']}"`);
+  return studioText;
+}
+
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+/* rgEvents: Rosegarden <event> lines of one SMF track's events, per channel.
+ *
+ *   returns Map channel (or 'sysex') -> [[time, order, xml]]
+ */
+function rgEvents(events, div) {
+  const t = x => Math.round((x * RG_TPB) / div);
+  const out = new Map();
+  const open = new Map();
+  const add = (key, time, order, xml) => {
+    if(!out.has(key)) out.set(key, []);
+    out.get(key).push([time, order, xml]);
+  };
+  const prop = (n, v) => `<property name="${n}" int="${v}"/>`;
+  const ev = (type, time, body, extra = '') => `\t<event type="${type}"${extra} absoluteTime="${time}">${body}</event>`;
+  const note = (ch, a, v, s, e) =>
+    add(ch, s, 0, ev('note', s, prop('pitch', a) + prop('velocity', v), ` duration="${Math.max(1, e - s)}"`));
+  let last = 0;
+
+  for(const e of events) {
+    const time = t(e.tick);
+    last = Math.max(last, time);
+    if(e.kind == 'sysex') {
+      add('sysex', time, -5, ev('systemexclusive', time, `<property name="datablock" string="${[...e.data].map(x => x.toString(16).toUpperCase().padStart(2, '0')).join(' ')}"/>`, ' subordering="-5"'));
+      continue;
+    }
+    const k = `${e.ch}:${e.a}`;
+    if(e.kind == 0x90 && e.b) {
+      if(open.has(k)) note(e.ch, e.a, open.get(k)[0], open.get(k)[1], time);
+      open.set(k, [e.b, time]);
+    } else if(e.kind == 0x80 || e.kind == 0x90) {
+      if(open.has(k)) note(e.ch, e.a, open.get(k)[0], open.get(k)[1], time), open.delete(k);
+    } else if(e.kind == 0xb0) add(e.ch, time, -1, ev('controller', time, prop('number', e.a) + prop('value', e.b)));
+    else if(e.kind == 0xc0) add(e.ch, time, -2, ev('programchange', time, prop('program', e.a)));
+    else if(e.kind == 0xe0) add(e.ch, time, -1, ev('pitchbend', time, prop('msb', e.b) + prop('lsb', e.a)));
+    else if(e.kind == 0xd0) add(e.ch, time, -1, ev('channelpressure', time, prop('pressure', e.a)));
+    else if(e.kind == 0xa0) add(e.ch, time, -1, ev('keypressure', time, prop('pitch', e.a) + prop('pressure', e.b)));
+  }
+  for(const [k, [v, s]] of open) note(+k.split(':')[0], +k.split(':')[1], v, s, last);
+  return out;
+}
+
+/* rosegarden: the .rg text for one file */
+function rosegarden(file, m) {
+  const name = basename(file, '.mid');
+  const tempos = m.tempos.length && m.tempos[0][0] == 0 ? m.tempos : [[0, 500000], ...m.tempos];
+  const tempoXml = tempos.map(([tick, us]) => {
+    const bpm = 6e7 / us;
+    return `  <tempo time="${Math.round((tick * RG_TPB) / m.div)}" bph="${Math.round(bpm * 60)}" tempo="${Math.round(bpm * 100000)}"/>`;
+  });
+  const segs = [];
+
+  m.tracks.forEach((events, i) => {
+    for(const [key, list] of rgEvents(events, m.div)) {
+      list.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+      const label = key == 'sysex' ? `${name} sysex` : m.tracks.length > 1 && !i ? `setup ch${key + 1}` : `${name} ch${key + 1}`;
+      segs.push({ label, instrument: RG_FIRST_INSTRUMENT + (key == 'sysex' ? 0 : key), list });
+    }
+  });
+
+  const end = Math.max(RG_TPB * 4, ...segs.map(s => s.list.at(-1)[0] + 1));
+  const bar = RG_TPB * 4;
+  const endMarker = Math.ceil(end / bar) * bar;
+  const first = 6e7 / tempos[0][1];
+  const trackXml = segs.map((s, i) =>
+    `  <track id="${i}" label="${esc(s.label)}" shortLabel="" position="${i}" muted="false" archived="false" solo="false" instrument="${s.instrument}" defaultLabel="" defaultClef="0" defaultTranspose="0" defaultColour="0" defaultHighestPlayable="127" defaultLowestPlayable="0" staffSize="0" staffBracket="0" inputDevice="10001" inputChannel="-1" thruRouting="0"/>`);
+  const segXml = segs.map((s, i) => `<segment track="${i}" start="0" label="${esc(s.label)}" endmarker="${endMarker}">
+${s.list.map(e => e[2]).join('\n')}
+</segment>`);
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE rosegarden-data>
+<rosegarden-data version="22.12.1" format-version-major="1" format-version-minor="6" format-version-point="9">
+<composition recordtracks="0" pointer="0" defaultTempo="${first.toFixed(4)}" compositionDefaultTempo="${Math.round(first * 100000)}" islooping="0" loopmode="0" loopstart2="0" loopend2="0" startMarker="0" endMarker="${endMarker}" selected="0" playmetronome="0" recordmetronome="1" nexttriggerid="0" panlaw="0" notationspacing="100" editorfollowplayback="1" mainfollowplayback="1">
+${trackXml.join('\n')}
+
+  <timesignature time="0" numerator="4" denominator="4"/>
+
+${tempoXml.join('\n')}
+
+<metadata>
+<property name="title" value="${esc(name)}"/>
+</metadata>
+
+<markers>
+</markers>
+</composition>
+
+<audiofiles>
+    <audioPath value="~/.local/share/rosegarden/audio/"/>
+</audiofiles>
+
+${segXml.join('\n')}
+
+${studio()}
+
+</rosegarden-data>
+`;
+}
+
+/* ---- main ---- */
+
+const files = [];
+for(const e of readdirSync(root)) {
+  const p = join(root, e);
+  if(e == 'qts' || e == 'rg') continue;
+  if(statSync(p).isDirectory()) for(const f of readdirSync(p)) f.endsWith('.mid') && files.push(join(p, f));
+  else if(e.endsWith('.mid')) files.push(p);
+}
+
+const targets = {
+  qtractor: ['qts', '.qts', qtractor],
+  rosegarden: ['rg', '.rg', rosegarden]
+};
+
+for(const fmt of formats) {
+  const [dir, ext, gen] = targets[fmt] ?? [];
+  if(!gen) throw new Error(`unknown format ${fmt} (qtractor, rosegarden)`);
+  mkdirSync(join(root, dir), { recursive: true });
+}
+
+for(const f of files.sort()) {
+  const m = parse(new Uint8Array(readFileSync(f)).buffer);
+  for(const fmt of formats) {
+    const [dir, ext, gen] = targets[fmt];
+    writeFileSync(join(root, dir, basename(f, '.mid') + ext), gen(f, m));
+  }
+}
+console.log(files.length, 'files,', formats.join(' + '), 'in', root);
