@@ -1,13 +1,16 @@
-/* extract_scumm_midi.mjs: extract the Roland (ROL) MIDI sequences from
+/* extract_scumm_midi.mjs: extract the Roland (ROL), General MIDI (GMD) and
+ * AdLib (ADL) MIDI sequences from
  * SCUMM v5 data files (MONKEY.000/.001, MONKEY2.000/.001).
  *
  * ```sh
  * qjsm extract_scumm_midi.mjs MONKEY.000 MONKEY.001 out/mi1 mi1
  * ```
  *
- * writes <prefix>-<sound id>[-pN].mid; format 1, track 0 is the setup
- * (timbre sysex, tempo) and each further track one section, written as
- * its own file "-pN" (the first section has no suffix).
+ * writes <prefix>-<sound id>[-gm|-adl][-pN].mid; format 1, track 0 is the
+ * setup (timbre sysex, tempo) and each further track one section, written
+ * as its own file "-pN" (the first section has no suffix). The Roland (ROL)
+ * version has no device suffix, the General MIDI (GMD) one gets "-gm" and
+ * the AdLib (ADL) one "-adl".
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
@@ -78,6 +81,9 @@ for(const [t, o] of chunks(idx, idv, 0, idx.length)) {
 
 mkdirSync(outDir, { recursive: true });
 
+/* device sub-chunks of SOU -> filename suffix */
+const devices = { 'ROL ': '', 'GMD ': '-gm', 'ADL ': '-adl' };
+
 let count = 0;
 for(const [sid, room, off] of sounds) {
   const base = loff.get(room) + off;
@@ -87,10 +93,14 @@ for(const [sid, room, off] of sounds) {
 
   for(const [t, o, s] of chunks(dat, dv, p + 8, p + 8 + dv.getUint32(p + 4) - 8)) {
     if(t != 'SOU ') continue;
-    for(const [t2, o2, s2] of chunks(dat, dv, o + 8, o + s)) {
-      if(t2 != 'ROL ') continue;
-      /* the ROL size excludes its own 8-byte header */
+    /* the sub-chunk sizes exclude their own 8-byte header */
+    for(let o2 = o + 8; o2 + 8 <= o + 8 + s; ) {
+      const t2 = tag(dat, o2);
+      const s2 = dv.getUint32(o2 + 4);
+      const dev = devices[t2];
       const body = dat.subarray(o2 + 8, o2 + 8 + s2);
+      o2 += 8 + s2;
+      if(dev === undefined) continue;
       const m = find(body, 'MThd');
       if(m < 0) continue;
 
@@ -109,7 +119,7 @@ for(const [sid, room, off] of sounds) {
       const outs = trk.length == 1 ? [['', [trk[0]]]] : trk.slice(1).map((x, k) => [k ? `-p${k + 1}` : '', [trk[0], x]]);
 
       for(const [sfx, ts] of outs) {
-        const name = `${prefix}-${String(sid).padStart(3, '0')}${sfx}.mid`;
+        const name = `${prefix}-${String(sid).padStart(3, '0')}${dev}${sfx}.mid`;
         const size = 14 + ts.reduce((a, x) => a + x.length, 0);
         const out = new Uint8Array(size);
         const ov = new DataView(out.buffer);
