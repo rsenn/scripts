@@ -52,6 +52,191 @@
   },
   "rules": [
     {
+      "background": "#FFFF2A2A",
+      "scope": "col_FFFF2A2A",
+      "foreground": "#A6A6A6FF"
+    },
+    {
+      "background": "#FF8B5CF6",
+      "scope": "col_FF8B5CF6",
+      "foreground": "#222222FF"
+    },
+    {
+      "background": "#FF0A0C10",
+      "scope": "col_FF0A0C10",
+      "foreground": "#858585FF"
+    },
+    {
+      "background": "#FF6EA8FE",
+      "scope": "col_FF6EA8FE",
+      "foreground": "#1F1F1FFF"
+    },
+    {
+      "background": "#F0FFFFFF",
+      "scope": "col_F0FFFFFF",
+      "foreground": "#7B7B7BFF"
+    },
+    {
+      "background": "#FF2020FF",
+      "scope": "col_FF2020FF",
+      "foreground": "#E3E3E3FF"
+    },
+    {
+      "background": "#070707FF",
+      "scope": "col_070707FF",
+      "foreground": "#878787FF"
+    },
+    {
+      "background": "#B8B8B8FF",
+      "scope": "col_B8B8B8FF",
+      "foreground": "#383838FF"
+    },
+    {
+      "background": "#1A1919FF",
+      "scope": "col_1A1919FF",
+      "foreground": "#999999FF"
+    },
+    {
+      "background": "#5FA8FFFF",
+      "scope": "col_5FA8FFFF",
+      "foreground": "#1C1C1CFF"
+    },
+    {
+      "background": "#FF6666FF",
+      "scope": "col_FF6666FF",
+      "foreground": "#141414FF"
+    },
+    {
+      "background": "#00FFAAFF",
+      "scope": "col_00FFAAFF",
+      "foreground": "#292929FF"
+    },
+    {
+      "background": "#4A1A1AFF",
+      "scope": "col_4A1A1AFF",
+      "foreground": "#A8A8A8FF"
+    },
+    {
+      "background": "#FF2A2AFF",
+      "scope": "col_FF2A2AFF",
+      "foreground": "#EAEAEAFF"
+    },
+    {
+      "background": "#E6E6E6FF",
+      "scope": "col_E6E6E6FF",
+      "foreground": "#666666FF"
+    },
+    {
+      "background": "#FF4C4CFF",
+      "scope": "col_FF4C4CFF",
+      "foreground": "#020202FF"
+    },
+    {
+      "background": "#FF1A1AFF",
+      "scope": "col_FF1A1AFF",
+      "foreground": "#DEDEDEFF"
+    },
+    {
+      "background": "#0E0E0FFF",
+      "scope": "col_0E0E0FFF",
+      "foreground": "#8E8E8EFF"
+    },
+    {
+      "background": "#050506FF",
+      "scope": "col_050506FF",
+      "foreground": "#858585FF"
+    },
+    {
+      "background": "#E11B1BFF",
+      "scope": "col_E11B1BFF",
+      "foreground": "#D6D6D6FF"
+    },
+    {
+      "background": "#3A3A3CFF",
+      "scope": "col_3A3A3CFF",
+      "foreground": "#BABABAFF"
+    },
+    {
+      "background": "#8F1111FF",
+      "scope": "col_8F1111FF",
+      "foreground": "#B7B7B7FF"
+    },
+    {
+      "background": "#FF2244FF",
+      "scope": "col_FF2244FF",
+      "foreground": "#E8E8E8FF"
+    },
+    {
+      "background": "#8C8C8CFF",
+      "scope": "col_8C8C8CFF",
+      "foreground": "#0C0C0CFF"
+    },
+    {
+      "background": "#FF0CA678",
+      "scope": "col_FF0CA678",
+      "foreground": "#B0B0B0FF"
+    },
+    {
+      "background": "#111216FF",
+      "scope": "col_111216FF",
+      "foreground": "#929292FF"
+    },
+    {
+      "background": "#08080AFF",
+      "scope": "col_08080AFF",
+      "foreground": "#888888FF"
+    },
+    {
+      "background": "#3A3D45FF",
+      "scope": "col_3A3D45FF",
+      "foreground": "#BDBDBDFF"
+    },
+    {
+      "background": "#E10600FF",
+      "scope": "col_E10600FF",
+      "foreground": "#C7C7C7FF"
+    },
+    {
+      "background": "#1B1D22FF",
+      "scope": "col_1B1D22FF",
+      "foreground": "#9D9D9DFF"
+    },
+    {
+      "background": "#FF3B3BFF",
+      "scope": "col_FF3B3BFF",
+      "foreground": "#F6F6F6FF"
+    },
+    {
+      "background": "#F4F4F6FF",
+      "scope": "col_F4F4F6FF",
+      "foreground": "#747474FF"
+    },
+    {
+      "background": "#DEADBEEF",
+      "scope": "col_DEADBEEF",
+      "foreground": "#323232FF"
+    },
+    {
+      "background": "#41C6CE57",
+      "scope": "col_41C6CE57",
+      "foreground": "#B6B6B6FF"
+    },
+    {
+      "scope": "col_1FF000FF",
+      "background": "#1FF000FF",
+      "foreground": "#161616FF"
+    },
+    {
+      "scope": "col_1B1000FF",
+      "background": "#1B1000FF",
+      "foreground": "#919191FF"
+    },
+    {
+      "scope": "col_53053053",
+      "background": "#53053053",
+      "foreground": "#8B8B8BFF"
+    },
+    {
       "background": "#11333311",
       "scope": "col_11333311",
       "foreground": "#838383FF"
