@@ -52,6 +52,8 @@ Usage: ${0##*/} [OPTIONS] PACKAGE...
                      for every package (run it later, or on another machine)
   -N, --dry-run      print the install order and stop
   -u, --update       refresh the repo database (all repos if none is given)
+  -C, --clean        delete cached packages that are not the newest of the repo
+                     (all with -f); every repo unless -r is given
   -l, --list         list package names (matching the PACKAGE patterns)
   -q, --search       search the PACKAGE patterns (case-insensitive regex) in package
                      names, provided names and descriptions; prints name, version
@@ -118,13 +120,15 @@ done
 REST=("${OPTS[@]}" "${OPTS_I[@]}")
 [ ${#PLAIN[@]} -gt 0 ] && REST+=(-- "${PLAIN[@]}")
 
-# -u alone refreshes every repo
-if [ ${#REPOS[@]} -eq 0 ] && [ ${#PLAIN[@]} -eq 0 ] && [ ${#OPTS_I[@]} -eq 0 ]; then
-  U=false; O=false
+# -u alone, and -q / -l / -C without a repo, go over every repo
+if [ ${#REPOS[@]} -eq 0 ] && [ ${#OPTS_I[@]} -eq 0 ]; then
+  U=false; Q=false; O=false
   for A in "${OPTS[@]}"; do
-    case "$A" in -u | --update) U=true ;; -s | --sysroot | --sysroot=* | -s?*) O=true ;; esac
+    case "$A" in -u | --update) U=true ;; -q | --search | -l | --list | -C | --clean) Q=true ;; -s | --sysroot | --sysroot=* | -s?*) O=true ;; esac
   done
-  ! $U || $O || REPOS=(mingw64 mingw32 ucrt64 clang64 clang32 clangarm64 mingwarm64 msys msys32 msysarm64)
+  if ! $O && { $Q || { $U && [ ${#PLAIN[@]} -eq 0 ]; }; }; then
+    REPOS=(mingw64 mingw32 ucrt64 clang64 clang32 clangarm64 mingwarm64 msys msys32 msysarm64)
+  fi
 fi
 
 if [ ${#REPOS[@]} -gt 1 ]; then
@@ -142,7 +146,7 @@ set -- "${REST[@]}"
 [ ${#REPOS[@]} -eq 1 ] && set -- -r "${REPOS[0]}" "$@"
 
 REPO=mingw64 SYSROOT= BUILD=false OPT=false DEPS=true FORCE=false DRY=false UPDATE=false
-LIST=false SEARCH=false VERSIONS=false URLS=false SCRIPT=false NODEVEL=false PKGINFO= WANT=newest VERIFY=true WINE=false
+LIST=false CLEAN=false SEARCH=false VERSIONS=false URLS=false SCRIPT=false NODEVEL=false PKGINFO= WANT=newest VERIFY=true WINE=false
 PKGS=()
 
 while [ $# -gt 0 ]; do
@@ -164,6 +168,7 @@ while [ $# -gt 0 ]; do
     -u | --update) UPDATE=true; shift ;;
     -l | --list) LIST=true; shift ;;
     -q | --search) SEARCH=true; shift ;;
+    -C | --clean) CLEAN=true; shift ;;
     -V | --no-verify) VERIFY=false; shift ;;
     -w | --wine) WINE=true; shift ;;
     -h | --help) usage 0 ;;
@@ -223,8 +228,8 @@ if [ -z "$SYSROOT" ]; then
     [ -d "$D" ] && { SYSROOT=$D/$SUB; break; }
   done
   if [ -z "$SYSROOT" ]; then
-    # refreshing the index needs no sysroot
-    if $UPDATE && [ ${#PKGS[@]} -eq 0 ]; then SYSROOT=/nonexistent; else die "no sysroot for $TRIPLET, pass --sysroot"; fi
+    # refreshing or querying the index needs no sysroot
+    if $LIST || $CLEAN || $SEARCH || $VERSIONS || $URLS || { $UPDATE && [ ${#PKGS[@]} -eq 0 ]; }; then SYSROOT=/nonexistent; else die "no sysroot for $TRIPLET, pass --sysroot"; fi
   fi
 else
   # .../sysroot given without its mingw or usr part
@@ -239,7 +244,7 @@ fi
 case "$REPO" in
   mingw64 | mingw32 | msys | msys32) ;;
   *)
-    if ! $LIST && ! $SEARCH && ! $VERSIONS && ! $URLS && ! { $UPDATE && [ ${#PKGS[@]} -eq 0 ]; }; then
+    if ! $LIST && ! $CLEAN && ! $SEARCH && ! $VERSIONS && ! $URLS && ! { $UPDATE && [ ${#PKGS[@]} -eq 0 ]; }; then
       [ "$SYSROOT" != /nonexistent ] || die "$REPO needs its own --sysroot DIR"
       if $SYSROOT_GIVEN; then
         for T in x86_64-w64-mingw32 i686-w64-mingw32 x86_64-pc-msys i686-pc-msys; do
@@ -337,7 +342,7 @@ db_name() {
 if $UPDATE || [ ! -s "$INDEX" ] || [ ! -e "$DB/odep" ] || [ -n "$(find "$INDEX" -mtime +7 2>/dev/null)" ]; then
   update_db
   # -u alone: nothing else to do
-  if $UPDATE && [ ${#PKGS[@]} -eq 0 ] && [ -z "$PKGINFO" ] && ! ${LIST-false} && ! ${SEARCH-false} && ! ${VERSIONS-false}; then exit 0; fi
+  if $UPDATE && [ ${#PKGS[@]} -eq 0 ] && [ -z "$PKGINFO" ] && ! $CLEAN && ! ${LIST-false} && ! ${SEARCH-false} && ! ${VERSIONS-false}; then exit 0; fi
 fi
 
 declare -A FILE SHA DEP MDEP ODEP PROV
@@ -433,6 +438,23 @@ versions_of() {
     echo "$F"
   done < <(grep -E "^$E-[0-9]" "$DB/dir.txt")
 }
+
+# --clean: drop cached packages that are not the current file of the index
+# (all of them with --force), and leftover .part files
+if $CLEAN; then
+  N=0 B=0
+  for F in "$DB"/pkg/*; do
+    [ -f "$F" ] || continue
+    case "$F" in
+      *.part) ;;
+      *) $FORCE || ! grep -qF "|${F##*/}|" "$INDEX" || continue ;;
+    esac
+    B=$((B + $(stat -c %s "$F"))); N=$((N + 1))
+    rm -f "$F"
+  done
+  log "$REPO: removed $N files, $((B / 1024)) KiB"
+  exit 0
+fi
 
 if $SEARCH; then
   [ ${#PKGS[@]} -gt 0 ] || usage 1
