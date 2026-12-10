@@ -31,6 +31,9 @@ Usage: ${0##*/} [OPTIONS] PACKAGE...
                      /usr/<triplet>/ also selects the repo when --repo is not given
   -b, --build-deps   also install makedepends of the named packages
   -n, --no-deps      only the named packages, no dependencies
+  -o, --optional     also install the optional dependencies (optdepend) of the named
+                     packages, with their own dependencies; not those of their
+                     dependencies, and names the repo lacks are skipped silently
   -v, --version V    version of the named packages: newest (default), oldest,
                      or a version prefix such as 1.3.1 (needs the dir listing)
   -i, --pkginfo F    read depend (and with -b makedepend) lines of a .PKGINFO (- is
@@ -127,7 +130,7 @@ fi
 set -- "${REST[@]}"
 [ ${#REPOS[@]} -eq 1 ] && set -- -r "${REPOS[0]}" "$@"
 
-REPO=mingw64 SYSROOT= BUILD=false DEPS=true FORCE=false DRY=false UPDATE=false
+REPO=mingw64 SYSROOT= BUILD=false OPT=false DEPS=true FORCE=false DRY=false UPDATE=false
 LIST=false SEARCH=false VERSIONS=false URLS=false SCRIPT=false NODEVEL=false PKGINFO= WANT=newest VERIFY=true WINE=false
 PKGS=()
 
@@ -137,6 +140,7 @@ while [ $# -gt 0 ]; do
     -s | --sysroot) SYSROOT=$2; shift 2 ;;
     -b | --build-deps) BUILD=true; shift ;;
     -n | --no-deps) DEPS=false; shift ;;
+    -o | --optional) OPT=true; shift ;;
     -v | --version) WANT=$2; shift 2 ;;
     -i | --pkginfo) PKGINFO=$2; shift 2 ;;
     -L | --versions) VERSIONS=true; shift ;;
@@ -234,7 +238,7 @@ dir_files() {
   cat "$D"
 }
 
-# index: name|filename|sha256|depends|makedepends|provides
+# index: name|filename|sha256|depends|makedepends|provides|optdepends
 # (lists are space separated, version constraints stripped)
 update_db() {
   log "fetching $MIRROR/$URLDIR/$(db_name).db"
@@ -247,13 +251,13 @@ update_db() {
     log "database is empty, indexing the directory listing"
     rm -f "$DB/dir.txt"
     dir_files | awk '{ n = $0; sub(/-[^-]+-[0-9]+-[^-]+\.pkg\.tar\.zst$/, "", n); F[n] = $0 }
-      END { for (n in F) printf "%s|%s|||||\n", n, F[n] }' >"$INDEX.tmp" && mv "$INDEX.tmp" "$INDEX"
+      END { for (n in F) printf "%s|%s||||||\n", n, F[n] }' >"$INDEX.tmp" && mv "$INDEX.tmp" "$INDEX"
     return 0
   fi
   awk '
     function flush() {
-      if (name != "") printf "%s|%s|%s|%s|%s|%s\n", name, file, sha, dep, mdep, prov
-      name = file = sha = dep = mdep = prov = ""
+      if (name != "") printf "%s|%s|%s|%s|%s|%s|%s\n", name, file, sha, dep, mdep, prov, odep
+      name = file = sha = dep = mdep = prov = odep = ""
     }
     FNR == 1 { flush() }
     /^%[A-Z0-9]+%$/ { sect = $0; next }
@@ -266,9 +270,11 @@ update_db() {
       else if (sect == "%DEPENDS%") dep = dep " " v
       else if (sect == "%MAKEDEPENDS%") mdep = mdep " " v
       else if (sect == "%PROVIDES%") prov = prov " " v
+      else if (sect == "%OPTDEPENDS%") { o = $0; sub(/[:<>=].*$/, "", o); odep = odep " " o }
     }
     END { flush() }
   ' "$DB"/desc/*/desc >"$INDEX.tmp" && mv "$INDEX.tmp" "$INDEX"
+  : >"$DB/odep"
   # the database can list fewer packages than the directory serves (the
   # mirror's .db may be trimmed): add the names only the listing has, newest
   # file each, no sha256 (depends come from the .PKGINFO, see load_deps)
@@ -276,7 +282,7 @@ update_db() {
   dir_files | awk -v idx="$INDEX" '
     BEGIN { while ((getline l < idx) > 0) { split(l, a, "|"); H[a[1]] = 1 } }
     { n = $0; sub(/-[^-]+-[0-9]+-[^-]+\.pkg\.tar\.zst$/, "", n); if (!(n in H)) F[n] = $0 }
-    END { for (n in F) printf "%s|%s|||||\n", n, F[n] }' >>"$INDEX"
+    END { for (n in F) printf "%s|%s||||||\n", n, F[n] }' >>"$INDEX"
 }
 
 db_name() {
@@ -286,13 +292,13 @@ db_name() {
   esac
 }
 
-if $UPDATE || [ ! -s "$INDEX" ] || [ -n "$(find "$INDEX" -mtime +7 2>/dev/null)" ]; then
+if $UPDATE || [ ! -s "$INDEX" ] || [ ! -e "$DB/odep" ] || [ -n "$(find "$INDEX" -mtime +7 2>/dev/null)" ]; then
   update_db
 fi
 
-declare -A FILE SHA DEP MDEP PROV
-while IFS="|" read -r N F S D M P; do
-  FILE[$N]=$F SHA[$N]=$S DEP[$N]=$D MDEP[$N]=$M
+declare -A FILE SHA DEP MDEP ODEP PROV
+while IFS="|" read -r N F S D M P O; do
+  FILE[$N]=$F SHA[$N]=$S DEP[$N]=$D MDEP[$N]=$M ODEP[$N]=$O
   for X in $P; do PROV[$X]=${PROV[$X]:+${PROV[$X]} }$N; done
 done <"$INDEX"
 
@@ -479,6 +485,7 @@ pin_version() {
   fetch_pkg "$N"
   DEP[$N]=$(zstd -d -c "$DB/pkg/$F" | tar -xOf - .PKGINFO | sed -n 's/^depend = \([^<>=]*\).*/\1/p' | tr '\n' ' ')
   MDEP[$N]=$(zstd -d -c "$DB/pkg/$F" | tar -xOf - .PKGINFO | sed -n 's/^makedepend = \([^<>=]*\).*/\1/p' | tr '\n' ' ')
+  ODEP[$N]=$(zstd -d -c "$DB/pkg/$F" | tar -xOf - .PKGINFO | sed -n 's/^optdepend = \([^:<>=]*\).*/\1/p' | tr '\n' ' ')
 }
 
 fetch_pkg() {
@@ -502,6 +509,7 @@ load_deps() {
   I=$(zstd -d -c "$DB/pkg/${FILE[$N]}" | tar -xOf - .PKGINFO)
   DEP[$N]=$(sed -n 's/^depend = \([^<>=]*\).*/\1/p' <<<"$I" | tr '\n' ' ')
   MDEP[$N]=$(sed -n 's/^makedepend = \([^<>=]*\).*/\1/p' <<<"$I" | tr '\n' ' ')
+  ODEP[$N]=$(sed -n 's/^optdepend = \([^:<>=]*\).*/\1/p' <<<"$I" | tr '\n' ' ')
 }
 
 declare -A SEEN WHY
@@ -529,6 +537,12 @@ for R in "${NAMES[@]}"; do
   pin_version "$R" || continue
   load_deps "$R"
   visit "$R"
+  if $OPT; then
+    for D in ${ODEP[$R]}; do
+      R2=$(lookup "$D") || { log "skip      $D (optional dependency of $R, not in $REPO)"; continue; }
+      visit "$R2" "$R (optional)"
+    done
+  fi
   if $BUILD; then
     for D in ${MDEP[$R]}; do
       [[ $D =~ $SKIP_BUILD ]] && continue
