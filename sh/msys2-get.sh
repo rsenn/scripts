@@ -48,6 +48,10 @@ Usage: ${0##*/} [OPTIONS] PACKAGE...
   -N, --dry-run      print the install order and stop
   -u, --update       refresh the repo database
   -l, --list         list package names (matching the PACKAGE patterns)
+  -q, --search       search the PACKAGE patterns (case-insensitive regex) in package
+                     names, provided names and descriptions; prints name, version
+                     and description (the description only for packages that are
+                     in the repo database)
   -V, --no-verify    skip the ntldd check
   -w, --wine         also start installed .exe with --version under wine
   -h, --help
@@ -124,7 +128,7 @@ set -- "${REST[@]}"
 [ ${#REPOS[@]} -eq 1 ] && set -- -r "${REPOS[0]}" "$@"
 
 REPO=mingw64 SYSROOT= BUILD=false DEPS=true FORCE=false DRY=false UPDATE=false
-LIST=false VERSIONS=false URLS=false SCRIPT=false NODEVEL=false PKGINFO= WANT=newest VERIFY=true WINE=false
+LIST=false SEARCH=false VERSIONS=false URLS=false SCRIPT=false NODEVEL=false PKGINFO= WANT=newest VERIFY=true WINE=false
 PKGS=()
 
 while [ $# -gt 0 ]; do
@@ -144,6 +148,7 @@ while [ $# -gt 0 ]; do
     -N | --dry-run) DRY=true; shift ;;
     -u | --update) UPDATE=true; shift ;;
     -l | --list) LIST=true; shift ;;
+    -q | --search) SEARCH=true; shift ;;
     -V | --no-verify) VERIFY=false; shift ;;
     -w | --wine) WINE=true; shift ;;
     -h | --help) usage 0 ;;
@@ -378,6 +383,24 @@ versions_of() {
     echo "$F"
   done < <(grep -E "^$E-[0-9]" "$DB/dir.txt")
 }
+
+if $SEARCH; then
+  [ ${#PKGS[@]} -gt 0 ] || usage 1
+  declare -A DESC PN
+  for X in "${!PROV[@]}"; do for N in ${PROV[$X]}; do PN[$N]="${PN[$N]} $X"; done; done
+  if compgen -G "$DB/desc/*/desc" >/dev/null; then
+    while IFS='|' read -r N D; do DESC[$N]=$D; done < <(
+      awk 'FNR == 1 { sect = "" } /^%[A-Z0-9]+%$/ { sect = $0; next }
+        sect == "%NAME%" && NF { name = $0 }
+        sect == "%DESC%" && NF { print name "|" $0 }' "$DB"/desc/*/desc)
+  fi
+  # one grep over "name provided... | version | description"
+  ARGS=(); for P in "${PKGS[@]}"; do ARGS+=(-e "$P"); done
+  for N in "${!FILE[@]}"; do
+    printf '%s%s|%s|%s|%s\n' "$N" "${PN[$N]}" "$N" "$(file_version "${FILE[$N]}")" "${DESC[$N]}"
+  done | grep -iE "${ARGS[@]}" | awk -F'|' '{ printf "%s %s%s\n", $2, $3, ($4 != "" ? "  - " $4 : "") }' | sort
+  exit 0
+fi
 
 # names from a .PKGINFO: depend lines, plus makedepend lines with -b
 if [ -n "$PKGINFO" ]; then
