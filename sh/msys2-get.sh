@@ -236,13 +236,11 @@ update_db() {
   curl -sfL "$MIRROR/$URLDIR/$(db_name).db" -o "$DB/db.tar.zst" || die "download of the repo database failed"
   rm -rf "$DB/desc"; mkdir -p "$DB/desc"
   zstd -d -c "$DB/db.tar.zst" | tar -C "$DB/desc" -xf - || die "cannot unpack the database"
-  rm -f "$DB/dirmode"
   # retired repo (clang32): the database is empty but the packages are still
   # served, so index the directory listing; depends come from each .PKGINFO
   if ! compgen -G "$DB/desc/*/desc" >/dev/null; then
     log "database is empty, indexing the directory listing"
     rm -f "$DB/dir.txt"
-    : >"$DB/dirmode"
     dir_files | awk '{ n = $0; sub(/-[^-]+-[0-9]+-[^-]+\.pkg\.tar\.zst$/, "", n); F[n] = $0 }
       END { for (n in F) printf "%s|%s|||||\n", n, F[n] }' >"$INDEX.tmp" && mv "$INDEX.tmp" "$INDEX"
     return 0
@@ -266,6 +264,14 @@ update_db() {
     }
     END { flush() }
   ' "$DB"/desc/*/desc >"$INDEX.tmp" && mv "$INDEX.tmp" "$INDEX"
+  # the database can list fewer packages than the directory serves (the
+  # mirror's .db may be trimmed): add the names only the listing has, newest
+  # file each, no sha256 (depends come from the .PKGINFO, see load_deps)
+  rm -f "$DB/dir.txt"
+  dir_files | awk -v idx="$INDEX" '
+    BEGIN { while ((getline l < idx) > 0) { split(l, a, "|"); H[a[1]] = 1 } }
+    { n = $0; sub(/-[^-]+-[0-9]+-[^-]+\.pkg\.tar\.zst$/, "", n); if (!(n in H)) F[n] = $0 }
+    END { for (n in F) printf "%s|%s|||||\n", n, F[n] }' >>"$INDEX"
 }
 
 db_name() {
@@ -466,7 +472,8 @@ fetch_pkg() {
 declare -A DEPLOADED
 load_deps() {
   local N=$1 I
-  [ -f "$DB/dirmode" ] && [ -z "${DEPLOADED[$N]}" ] || return 0
+  # entries without sha256 come from the directory listing, not the database
+  [ -z "${SHA[$N]}" ] && [ -z "${DEPLOADED[$N]}" ] || return 0
   DEPLOADED[$N]=1
   fetch_pkg "$N"
   I=$(zstd -d -c "$DB/pkg/${FILE[$N]}" | tar -xOf - .PKGINFO)
