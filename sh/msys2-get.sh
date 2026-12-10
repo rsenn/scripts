@@ -18,10 +18,12 @@
 : ${SKIP_BUILD='-(cc|gcc.*|g\+\+|clang.*|toolchain|cmake.*|ninja|make|autotools|pkgconf|pkg-config|meson|python.*|perl|nasm|yasm|gettext-tools|ccache|binutils|windows-default-manifest|tools-git|headers-git|crt-git|winpthreads-git|libtool|autoconf.*|automake.*|m4|tcl|ruby|nodejs|rust|go)$'}
 
 usage() {
-  cat <<EOF 1>&2
+  [ "${1-0}" = 0 ] || exec 1>&2
+  cat <<EOF
 Usage: ${0##*/} [OPTIONS] PACKAGE...
 
-  -r, --repo REPO    mingw64 (default), mingw32, ucrt64, clang64, clang32, msys (msys64),
+  -r, --repo REPO    mingw64 (default), mingw32, ucrt64, clang64, clang32, clangarm64,
+                     mingwarm64, msys (msys64), msysarm64,
                      msys32, or a host triplet.
                      Repeatable, also -rmsys32 -rmingw64 (so -r{msys,mingw}{32,64} works):
                      one run per repo, packages a repo lacks are skipped; not with -s
@@ -49,7 +51,7 @@ Usage: ${0##*/} [OPTIONS] PACKAGE...
   -S, --script       print a sh script that does the install with curl | zstd | tar
                      for every package (run it later, or on another machine)
   -N, --dry-run      print the install order and stop
-  -u, --update       refresh the repo database
+  -u, --update       refresh the repo database (all repos if none is given)
   -l, --list         list package names (matching the PACKAGE patterns)
   -q, --search       search the PACKAGE patterns (case-insensitive regex) in package
                      names, provided names and descriptions; prints name, version
@@ -93,7 +95,7 @@ while [ $# -gt 0 ]; do
     -*) OPTS+=("$1"); shift ;;
     *)
       # REPO/NAME-VERSION-RELEASE, or the URL / file name of a package
-      if [[ $1 =~ ^(.*/)?(mingw/|msys/)?(mingw64|mingw32|ucrt64|clang64|clang32|clangarm64|msys|msys32|msys64|x86_64|i686)/([^/]+)$ ]]; then
+      if [[ $1 =~ ^(.*/)?(mingw/|msys/)?(mingw64|mingw32|ucrt64|clang64|clang32|clangarm64|mingwarm64|msys|msys32|msys64|x86_64|i686|aarch64)/([^/]+)$ ]]; then
         Q=${BASH_REMATCH[4]%.pkg.tar.zst}; Q=${Q%-any}; Q=${Q%-x86_64}; Q=${Q%-i686}
         QR=${BASH_REMATCH[3]}
         case "${BASH_REMATCH[2]}$QR" in msys/x86_64) QR=msys ;; msys/i686) QR=msys32 ;; esac
@@ -115,6 +117,15 @@ done
 
 REST=("${OPTS[@]}" "${OPTS_I[@]}")
 [ ${#PLAIN[@]} -gt 0 ] && REST+=(-- "${PLAIN[@]}")
+
+# -u alone refreshes every repo
+if [ ${#REPOS[@]} -eq 0 ] && [ ${#PLAIN[@]} -eq 0 ] && [ ${#OPTS_I[@]} -eq 0 ]; then
+  U=false; O=false
+  for A in "${OPTS[@]}"; do
+    case "$A" in -u | --update) U=true ;; -s | --sysroot | --sysroot=* | -s?*) O=true ;; esac
+  done
+  ! $U || $O || REPOS=(mingw64 mingw32 ucrt64 clang64 clang32 clangarm64 mingwarm64 msys msys32 msysarm64)
+fi
 
 if [ ${#REPOS[@]} -gt 1 ]; then
   for A in "${REST[@]}"; do
@@ -200,6 +211,9 @@ case "$REPO" in
   ucrt64) URLDIR=mingw/ucrt64 ROOT=ucrt64 PFX=mingw-w64-ucrt-x86_64- TRIPLET=x86_64-w64-mingw32 SUB=mingw ;;
   clang64) URLDIR=mingw/clang64 ROOT=clang64 PFX=mingw-w64-clang-x86_64- TRIPLET=x86_64-w64-mingw32 SUB=mingw ;;
   clang32) URLDIR=mingw/clang32 ROOT=clang32 PFX=mingw-w64-clang-i686- TRIPLET=i686-w64-mingw32 SUB=mingw ;;
+  clangarm64) URLDIR=mingw/clangarm64 ROOT=clangarm64 PFX=mingw-w64-clang-aarch64- TRIPLET=aarch64-w64-mingw32 SUB=mingw ;;
+  mingwarm64) URLDIR=mingw/mingwarm64 ROOT=mingwarm64 PFX=mingw-w64-aarch64- TRIPLET=aarch64-w64-mingw32 SUB=mingw ;;
+  msysarm64) URLDIR=msys/aarch64 ROOT=usr PFX= TRIPLET=aarch64-pc-msys SUB=usr ;;
   *) die "unknown repo $REPO" ;;
 esac
 
@@ -207,7 +221,10 @@ if [ -z "$SYSROOT" ]; then
   for D in /usr/$TRIPLET/sysroot /usr/$TRIPLET/sys-root; do
     [ -d "$D" ] && { SYSROOT=$D/$SUB; break; }
   done
-  [ -n "$SYSROOT" ] || die "no sysroot for $TRIPLET, pass --sysroot"
+  if [ -z "$SYSROOT" ]; then
+    # refreshing the index needs no sysroot
+    if $UPDATE && [ ${#PKGS[@]} -eq 0 ]; then SYSROOT=/nonexistent; else die "no sysroot for $TRIPLET, pass --sysroot"; fi
+  fi
 else
   # .../sysroot given without its mingw or usr part
   case "${SYSROOT%/}" in
@@ -229,7 +246,9 @@ dir_files() {
   local D=$DB/dir.txt
   if [ ! -s "$D" ] || $UPDATE; then
     log "listing $MIRROR/$URLDIR/"
-    if command -v list-ftp.sh >/dev/null; then
+    if command -v lftp >/dev/null; then
+      lftp -c "open $MIRROR/$URLDIR/; cls -1"
+    elif command -v list-ftp.sh >/dev/null; then
       list-ftp.sh "$MIRROR/$URLDIR/"
     else
       curl -sfL "$MIRROR/$URLDIR/" | grep -o 'href="[^"]*"' | sed 's,href="\(.*\)",\1,'
@@ -242,13 +261,15 @@ dir_files() {
 # (lists are space separated, version constraints stripped)
 update_db() {
   log "fetching $MIRROR/$URLDIR/$(db_name).db"
-  curl -sfL "$MIRROR/$URLDIR/$(db_name).db" -o "$DB/db.tar.zst" || die "download of the repo database failed"
   rm -rf "$DB/desc"; mkdir -p "$DB/desc"
-  zstd -d -c "$DB/db.tar.zst" | tar -C "$DB/desc" -xf - || die "cannot unpack the database"
-  # retired repo (clang32): the database is empty but the packages are still
-  # served, so index the directory listing; depends come from each .PKGINFO
+  rm -f "$DB/db.tar.zst"
+  curl -sfL "$MIRROR/$URLDIR/$(db_name).db" -o "$DB/db.tar.zst" &&
+    zstd -d -c "$DB/db.tar.zst" | tar -C "$DB/desc" -xf - 2>/dev/null
+  # no database, or an empty one (clang32 and others): the packages are
+  # still served, so index the directory listing; depends come from each
+  # .PKGINFO
   if ! compgen -G "$DB/desc/*/desc" >/dev/null; then
-    log "database is empty, indexing the directory listing"
+    log "no usable database, indexing the directory listing"
     rm -f "$DB/dir.txt"
     dir_files | awk '{ n = $0; sub(/-[^-]+-[0-9]+-[^-]+\.pkg\.tar\.zst$/, "", n); F[n] = $0 }
       END { for (n in F) printf "%s|%s||||||\n", n, F[n] }' >"$INDEX.tmp" && mv "$INDEX.tmp" "$INDEX"
@@ -287,13 +308,15 @@ update_db() {
 
 db_name() {
   case "$REPO" in
-    mingw64 | mingw32 | ucrt64 | clang64 | clang32) echo "$REPO" ;;
-    msys | msys32) echo msys ;;
+    mingw64 | mingw32 | ucrt64 | clang64 | clang32 | clangarm64 | mingwarm64) echo "$REPO" ;;
+    msys | msys32 | msysarm64) echo msys ;;
   esac
 }
 
 if $UPDATE || [ ! -s "$INDEX" ] || [ ! -e "$DB/odep" ] || [ -n "$(find "$INDEX" -mtime +7 2>/dev/null)" ]; then
   update_db
+  # -u alone: nothing else to do
+  if $UPDATE && [ ${#PKGS[@]} -eq 0 ] && [ -z "$PKGINFO" ] && ! ${LIST-false} && ! ${SEARCH-false} && ! ${VERSIONS-false}; then exit 0; fi
 fi
 
 declare -A FILE SHA DEP MDEP ODEP PROV
