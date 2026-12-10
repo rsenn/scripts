@@ -76,10 +76,11 @@ PROFILE = \
   profile/ssh-agent-takeover.sh \
   profile/xterm-256color.sh
 
-SCRIPTS := $(AWK_SCRIPTS) $(BASH_SCRIPTS) $(FONTFORGE_SCRIPTS) $(PL_SCRIPTS) $(RB_SCRIPTS) $(SH_SCRIPTS)
+SCRIPTS := $(AWK_SCRIPTS) $(BASH_SCRIPTS) $(FONTFORGE_SCRIPTS) $(JS_SCRIPTS) $(PL_SCRIPTS) $(RB_SCRIPTS) $(SH_SCRIPTS)
 AWK_SCRIPTS := $(wildcard awk/*.awk)
 BASH_SCRIPTS := $(wildcard bash/*.bash)
 FONTFORGE_SCRIPTS := $(wildcard fontforge/*.fontforge)
+JS_SCRIPTS := $(wildcard js/*.js)
 PL_SCRIPTS := $(wildcard pl/*.pl)
 PY_SCRIPTS := $(wildcard py/*.py)
 RB_SCRIPTS := $(wildcard rb/*.rb)
@@ -116,6 +117,7 @@ install: all $(SCRIPTS)
 	$(INSTALL) -m 755 $(AWK_SCRIPTS) $(DESTDIR)$(bindir)/
 	$(INSTALL) -m 755 $(BASH_SCRIPTS) $(DESTDIR)$(bindir)/
 	$(INSTALL) -m 755 $(FONTFORGE_SCRIPTS) $(DESTDIR)$(bindir)/
+	$(INSTALL) -m 755 $(JS_SCRIPTS) $(DESTDIR)$(bindir)/
 	$(INSTALL) -m 755 $(PL_SCRIPTS) $(DESTDIR)$(bindir)/
 	$(INSTALL) -m 755 $(PY_SCRIPTS) $(DESTDIR)$(bindir)/
 	$(INSTALL) -m 755 $(RB_SCRIPTS) $(DESTDIR)$(bindir)/

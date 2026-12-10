@@ -1,9 +1,10 @@
-/* extract_scumm_midi.mjs: extract the Roland (ROL), General MIDI (GMD) and
+#!/usr/bin/env qjsm
+/* extract_scumm_midi.js: extract the Roland (ROL), General MIDI (GMD) and
  * AdLib (ADL) MIDI sequences from
  * SCUMM v5 data files (MONKEY.000/.001, MONKEY2.000/.001).
  *
  * ```sh
- * qjsm extract_scumm_midi.mjs MONKEY.000 MONKEY.001 out/mi1 mi1
+ * qjsm extract_scumm_midi.js MONKEY.000 MONKEY.001 out/mi1 mi1
  * ```
  *
  * writes <prefix>-<sound id>[-gm|-adl][-pN].mid; format 1, track 0 is the
@@ -18,7 +19,7 @@ import { join } from 'path';
 const [idxPath, datPath, outDir, prefix = 'sound'] = process.argv.slice(2);
 
 if(!datPath) {
-  console.error('usage: extract_scumm_midi.mjs <.000> <.001> <outdir> [prefix]');
+  console.error('usage: extract_scumm_midi.js <.000> <.001> <outdir> [prefix]');
   process.exit(1);
 }
 

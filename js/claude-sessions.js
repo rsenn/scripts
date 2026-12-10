@@ -1,3 +1,4 @@
+#!/usr/bin/env qjsm
 /* claude-sessions: list and filter the sessions in ~/.claude/projects.
  *
  * ```sh
@@ -10,7 +11,7 @@
 import * as fs from 'fs';
 import process from 'process';
 
-const HELP = `usage: claude-sessions.mjs [options]
+const HELP = `usage: claude-sessions.js [options]
   -p, --project S   project dir name or cwd contains S
   -g, --grep RE     title, first prompt or id matches RE (case-insensitive)
       --older DAYS  last modified more than DAYS days ago
