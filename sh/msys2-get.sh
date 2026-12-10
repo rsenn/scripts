@@ -186,6 +186,7 @@ triplet_repo() {
 
 case "$REPO" in msys64) REPO=msys ;; mingw | x86_64) REPO=mingw64 ;; i686) REPO=mingw32 ;; esac
 REPO_GIVEN=false
+SYSROOT_GIVEN=false; [ -z "$SYSROOT" ] || SYSROOT_GIVEN=true
 if R=$(triplet_repo "$REPO"); then REPO=$R; REPO_GIVEN=true; fi
 [ "$REPO" != mingw64 ] && REPO_GIVEN=true
 
@@ -231,6 +232,26 @@ else
     */sysroot | */sys-root) SYSROOT=${SYSROOT%/}/$SUB ;;
   esac
 fi
+
+# the ucrt, clang and arm repos have no sysroot of their own here: their
+# packages must never land in the sysroot of a local target (mingw64,
+# mingw32, msys, msys32), the files would clash and mix runtimes
+case "$REPO" in
+  mingw64 | mingw32 | msys | msys32) ;;
+  *)
+    if ! $LIST && ! $SEARCH && ! $VERSIONS && ! $URLS && ! { $UPDATE && [ ${#PKGS[@]} -eq 0 ]; }; then
+      [ "$SYSROOT" != /nonexistent ] || die "$REPO needs its own --sysroot DIR"
+      if $SYSROOT_GIVEN; then
+        for T in x86_64-w64-mingw32 i686-w64-mingw32 x86_64-pc-msys i686-pc-msys; do
+          case "$SYSROOT/" in
+            */$T/* | /usr/$T/*) die "refusing to install $REPO packages into the $T sysroot ($SYSROOT)" ;;
+          esac
+        done
+      else
+        die "refusing to install $REPO packages into the local $TRIPLET sysroot, pass --sysroot DIR"
+      fi
+    fi ;;
+esac
 
 for T in curl zstd tar awk sha256sum; do
   command -v "$T" >/dev/null || die "$T not found"
