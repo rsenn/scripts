@@ -52,6 +52,21 @@
   },
   "rules": [
     {
+      "background": "#88888811",
+      "scope": "col_88888811",
+      "foreground": "#898989FF"
+    },
+    {
+      "background": "#0FFFFFFF",
+      "scope": "col_0FFFFFFF",
+      "foreground": "#373737FF"
+    },
+    {
+      "background": "#0000007F",
+      "scope": "col_0000007F",
+      "foreground": "#808080FF"
+    },
+    {
       "background": "#FFFF2A2A",
       "scope": "col_FFFF2A2A",
       "foreground": "#A6A6A6FF"
