@@ -606,7 +606,7 @@ done
 $VERIFY || exit 0
 
 # DLLs every Windows has: not found on this machine by design
-SYSDLL='^(kernel32|kernelbase|ntdll|user32|gdi32|advapi32|shell32|shlwapi|ole32|oleaut32|ws2_32|wsock32|mswsock|msvcrt|ucrtbase|crypt32|bcrypt|ncrypt|secur32|iphlpapi|winmm|comctl32|comdlg32|imm32|version|setupapi|userenv|wininet|winhttp|psapi|dbghelp|netapi32|dnsapi|rpcrt4|uxtheme|dwmapi|shcore|cfgmgr32|mpr|wldap32|normaliz|powrprof|imagehlp|opengl32|glu32|d3d9|d3d11|d3d12|dxgi|xmllite|wintrust|sechost|cabinet|msi|bcryptprimitives|dwrite|d2d1|dsound|winspool|avrt|propsys|api-ms-win-.*|ext-ms-win-.*|msys-2\.0|cygwin1)\.dll$'
+SYSDLL='^(kernel32|kernelbase|ntdll|user32|gdi32|advapi32|shell32|shlwapi|ole32|oleaut32|ws2_32|wsock32|mswsock|msvcrt|ucrtbase|crypt32|bcrypt|ncrypt|secur32|iphlpapi|winmm|comctl32|comdlg32|imm32|version|setupapi|userenv|wininet|winhttp|psapi|dbghelp|netapi32|dnsapi|rpcrt4|uxtheme|dwmapi|shcore|cfgmgr32|mpr|wldap32|normaliz|powrprof|imagehlp|opengl32|glu32|d3d9|d3d11|d3d12|dxgi|xmllite|usp10|msimg32|gdiplus|avicap32|msvfw32|wintrust|sechost|cabinet|msi|bcryptprimitives|dwrite|d2d1|dsound|winspool|avrt|propsys|api-ms-win-.*|ext-ms-win-.*|msys-2\.0|cygwin1)\.dll$'
 
 if ! command -v ntldd >/dev/null; then
   log "ntldd not found, skipping the check"
