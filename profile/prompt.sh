@@ -16,7 +16,7 @@ homepath() {
   esac
 }
 chr2dec() {
-  echo "set ascii [scan \"$1\" \"%c\"]; puts -nonewline [format \"%d\" \${ascii}]" | tclsh
+  printf '%d' "'$1"
 }
 colors_from_hostname() {
   S=1
