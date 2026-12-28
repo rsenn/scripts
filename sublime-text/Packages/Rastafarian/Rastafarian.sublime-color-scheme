@@ -52,6 +52,996 @@
   },
   "rules": [
     {
+      "background": "#600000FF",
+      "scope": "col_600000FF",
+      "foreground": "#9D9D9DFF"
+    },
+    {
+      "background": "#400000FF",
+      "scope": "col_400000FF",
+      "foreground": "#939393FF"
+    },
+    {
+      "background": "#200000FF",
+      "scope": "col_200000FF",
+      "foreground": "#8A8A8AFF"
+    },
+    {
+      "background": "#FF6B6BFF",
+      "scope": "col_FF6B6BFF",
+      "foreground": "#171717FF"
+    },
+    {
+      "background": "#222222FF",
+      "scope": "col_222222FF",
+      "foreground": "#A2A2A2FF"
+    },
+    {
+      "background": "#1B1B1BFF",
+      "scope": "col_1B1B1BFF",
+      "foreground": "#9B9B9BFF"
+    },
+    {
+      "background": "#F3F3F3FF",
+      "scope": "col_F3F3F3FF",
+      "foreground": "#737373FF"
+    },
+    {
+      "background": "#FFB938FF",
+      "scope": "col_FFB938FF",
+      "foreground": "#3F3F3FFF"
+    },
+    {
+      "background": "#B00020FF",
+      "scope": "col_B00020FF",
+      "foreground": "#B8B8B8FF"
+    },
+    {
+      "background": "#6DB3FFFF",
+      "scope": "col_6DB3FFFF",
+      "foreground": "#272727FF"
+    },
+    {
+      "background": "#444444FF",
+      "scope": "col_444444FF",
+      "foreground": "#C4C4C4FF"
+    },
+    {
+      "background": "#161616FF",
+      "scope": "col_161616FF",
+      "foreground": "#969696FF"
+    },
+    {
+      "background": "#0B6BCBFF",
+      "scope": "col_0B6BCBFF",
+      "foreground": "#D9D9D9FF"
+    },
+    {
+      "background": "#D98B00FF",
+      "scope": "col_D98B00FF",
+      "foreground": "#121212FF"
+    },
+    {
+      "background": "#A548F3FC",
+      "scope": "col_A548F3FC",
+      "foreground": "#F6F6F6FF"
+    },
+    {
+      "foreground": "#E8E8E8FF",
+      "background": "#0080FFFF",
+      "scope": "col_0080FFFF"
+    },
+    {
+      "foreground": "#828282FF",
+      "background": "#010203FF",
+      "scope": "col_010203FF"
+    },
+    {
+      "foreground": "#F1F1F1FF",
+      "background": "#6A737DFF",
+      "scope": "col_6A737DFF"
+    },
+    {
+      "foreground": "#DEDEDEFF",
+      "background": "#6F42C1FF",
+      "scope": "col_6F42C1FF"
+    },
+    {
+      "foreground": "#A8A8A8FF",
+      "background": "#032F62FF",
+      "scope": "col_032F62FF"
+    },
+    {
+      "foreground": "#787878FF",
+      "background": "#F6F8FAFF",
+      "scope": "col_F6F8FAFF"
+    },
+    {
+      "foreground": "#040404FF",
+      "background": "#B08800FF",
+      "scope": "col_B08800FF"
+    },
+    {
+      "foreground": "#A8A8A8FF",
+      "background": "#24292EFF",
+      "scope": "col_24292EFF"
+    },
+    {
+      "foreground": "#EBEBEBFF",
+      "background": "#D73A49FF",
+      "scope": "col_D73A49FF"
+    },
+    {
+      "foreground": "#CCCCCCFF",
+      "background": "#005CC5FF",
+      "scope": "col_005CC5FF"
+    },
+    {
+      "foreground": "#2A2A2AFF",
+      "background": "#50C8FFFF",
+      "scope": "col_50C8FFFF"
+    },
+    {
+      "foreground": "#D2D2D2FF",
+      "background": "#B800EAFF",
+      "scope": "col_B800EAFF"
+    },
+    {
+      "foreground": "#9A9A9AFF",
+      "background": "#221133FF",
+      "scope": "col_221133FF"
+    },
+    {
+      "foreground": "#A0A0A0FF",
+      "background": "#22554477",
+      "scope": "col_22554477"
+    },
+    {
+      "foreground": "#131313FF",
+      "background": "#50A0FFFF",
+      "scope": "col_50A0FFFF"
+    },
+    {
+      "foreground": "#ECECECFF",
+      "background": "#DC3C3CFF",
+      "scope": "col_DC3C3CFF"
+    },
+    {
+      "foreground": "#050505FF",
+      "background": "#EA4AAAFF",
+      "scope": "col_EA4AAAFF"
+    },
+    {
+      "foreground": "#808080FF",
+      "background": "#24000001",
+      "scope": "col_24000001"
+    },
+    {
+      "foreground": "#9F9F9FFF",
+      "background": "#112233FF",
+      "scope": "col_112233FF"
+    },
+    {
+      "foreground": "#919191FF",
+      "background": "#11660044",
+      "scope": "col_11660044"
+    },
+    {
+      "foreground": "#848484FF",
+      "background": "#11552211",
+      "scope": "col_11552211"
+    },
+    {
+      "foreground": "#808080FF",
+      "background": "#22225501",
+      "scope": "col_22225501"
+    },
+    {
+      "foreground": "#808080FF",
+      "background": "#11557701",
+      "scope": "col_11557701"
+    },
+    {
+      "foreground": "#828282FF",
+      "background": "#11118811",
+      "scope": "col_11118811"
+    },
+    {
+      "foreground": "#3D3D3DFF",
+      "background": "#C5ADF9FF",
+      "scope": "col_C5ADF9FF"
+    },
+    {
+      "foreground": "#717171FF",
+      "background": "#F1F1F1FF",
+      "scope": "col_F1F1F1FF"
+    },
+    {
+      "foreground": "#B3B3B3FF",
+      "background": "#333333FF",
+      "scope": "col_333333FF"
+    },
+    {
+      "foreground": "#F9F9F9FF",
+      "background": "#EB4268FF",
+      "scope": "col_EB4268FF"
+    },
+    {
+      "foreground": "#1A1A1AFF",
+      "background": "#37CD96FF",
+      "scope": "col_37CD96FF"
+    },
+    {
+      "foreground": "#D6D6D6FF",
+      "background": "#7B2FBEFF",
+      "scope": "col_7B2FBEFF"
+    },
+    {
+      "foreground": "#F3F3F3FF",
+      "background": "#864EFFFF",
+      "scope": "col_864EFFFF"
+    },
+    {
+      "foreground": "#0F0F0FFF",
+      "background": "#22C78AFF",
+      "scope": "col_22C78AFF"
+    },
+    {
+      "foreground": "#BCBCBCFF",
+      "background": "#3C3C3CFF",
+      "scope": "col_3C3C3CFF"
+    },
+    {
+      "foreground": "#F4F4F4FF",
+      "background": "#7D56F4FF",
+      "scope": "col_7D56F4FF"
+    },
+    {
+      "foreground": "#7A7A7AFF",
+      "background": "#FAFAFAFF",
+      "scope": "col_FAFAFAFF"
+    },
+    {
+      "foreground": "#6A6A6AFF",
+      "background": "#D7FFAEFF",
+      "scope": "col_D7FFAEFF"
+    },
+    {
+      "foreground": "#F9F9F9FF",
+      "background": "#04B575FF",
+      "scope": "col_04B575FF"
+    },
+    {
+      "foreground": "#131313FF",
+      "background": "#D75FEEFF",
+      "scope": "col_D75FEEFF"
+    },
+    {
+      "foreground": "#F5F5F5FF",
+      "background": "#7FEDCB95",
+      "scope": "col_7FEDCB95"
+    },
+    {
+      "foreground": "#8C8C8CFF",
+      "background": "#0123456B",
+      "scope": "col_0123456B"
+    },
+    {
+      "foreground": "#989898FF",
+      "background": "#F43F5E33",
+      "scope": "col_F43F5E33"
+    },
+    {
+      "foreground": "#424242FF",
+      "background": "#B5CEA8FF",
+      "scope": "col_B5CEA8FF"
+    },
+    {
+      "foreground": "#A4A4A4FF",
+      "background": "#F43F5E4C",
+      "scope": "col_F43F5E4C"
+    },
+    {
+      "foreground": "#8D8D8DFF",
+      "background": "#10B98119",
+      "scope": "col_10B98119"
+    },
+    {
+      "foreground": "#8C8C8CFF",
+      "background": "#F43F5E19",
+      "scope": "col_F43F5E19"
+    },
+    {
+      "foreground": "#0E0E0EFF",
+      "background": "#F06464FF",
+      "scope": "col_F06464FF"
+    },
+    {
+      "foreground": "#919191FF",
+      "background": "#EAB30819",
+      "scope": "col_EAB30819"
+    },
+    {
+      "foreground": "#878787FF",
+      "background": "#FFFFFF07",
+      "scope": "col_FFFFFF07"
+    },
+    {
+      "foreground": "#1D1D1DFF",
+      "background": "#FB7185FF",
+      "scope": "col_FB7185FF"
+    },
+    {
+      "foreground": "#747474FF",
+      "background": "#F3F4F6FF",
+      "scope": "col_F3F4F6FF"
+    },
+    {
+      "foreground": "#454545FF",
+      "background": "#FACC15FF",
+      "scope": "col_FACC15FF"
+    },
+    {
+      "foreground": "#1D1D1DFF",
+      "background": "#34D399FF",
+      "scope": "col_34D399FF"
+    },
+    {
+      "foreground": "#989898FF",
+      "background": "#3B82F633",
+      "scope": "col_3B82F633"
+    },
+    {
+      "foreground": "#A6A6A6FF",
+      "background": "#10B9814C",
+      "scope": "col_10B9814C"
+    },
+    {
+      "foreground": "#202020FF",
+      "background": "#CE9178FF",
+      "scope": "col_CE9178FF"
+    },
+    {
+      "foreground": "#AAAAAAFF",
+      "background": "#2A2A2EFF",
+      "scope": "col_2A2A2EFF"
+    },
+    {
+      "foreground": "#C7C7C7FF",
+      "background": "#EF444499",
+      "scope": "col_EF444499"
+    },
+    {
+      "foreground": "#0E0E0EFF",
+      "background": "#569CD6FF",
+      "scope": "col_569CD6FF"
+    },
+    {
+      "foreground": "#909090FF",
+      "background": "#1F1F237F",
+      "scope": "col_1F1F237F"
+    },
+    {
+      "foreground": "#A1A1A1FF",
+      "background": "#F59E0B33",
+      "scope": "col_F59E0B33"
+    },
+    {
+      "foreground": "#212121FF",
+      "background": "#4EC9B0FF",
+      "scope": "col_4EC9B0FF"
+    },
+    {
+      "foreground": "#989898FF",
+      "background": "#18181BFF",
+      "scope": "col_18181BFF"
+    },
+    {
+      "foreground": "#535353FF",
+      "background": "#EBDC64FF",
+      "scope": "col_EBDC64FF"
+    },
+    {
+      "foreground": "#E0E0E0FF",
+      "background": "#2563EBFF",
+      "scope": "col_2563EBFF"
+    },
+    {
+      "foreground": "#8C8C8CFF",
+      "background": "#0C0C0EFF",
+      "scope": "col_0C0C0EFF"
+    },
+    {
+      "foreground": "#9F9F9FFF",
+      "background": "#1F1F23FF",
+      "scope": "col_1F1F23FF"
+    },
+    {
+      "foreground": "#383838FF",
+      "background": "#64DCDCFF",
+      "scope": "col_64DCDCFF"
+    },
+    {
+      "foreground": "#676767FF",
+      "background": "#E5E7EBFF",
+      "scope": "col_E5E7EBFF"
+    },
+    {
+      "foreground": "#373737FF",
+      "background": "#82DC82FF",
+      "scope": "col_82DC82FF"
+    },
+    {
+      "foreground": "#212121FF",
+      "background": "#DC78DCFF",
+      "scope": "col_DC78DCFF"
+    },
+    {
+      "foreground": "#909090FF",
+      "background": "#F59E0B19",
+      "scope": "col_F59E0B19"
+    },
+    {
+      "foreground": "#808080FF",
+      "background": "#0000004C",
+      "scope": "col_0000004C"
+    },
+    {
+      "foreground": "#D4D4D4FF",
+      "background": "#4B5563FF",
+      "scope": "col_4B5563FF"
+    },
+    {
+      "foreground": "#545454FF",
+      "background": "#D1D5DBFF",
+      "scope": "col_D1D5DBFF"
+    },
+    {
+      "foreground": "#272727FF",
+      "background": "#78C878FF",
+      "scope": "col_78C878FF"
+    },
+    {
+      "foreground": "#9A9A9AFF",
+      "background": "#10B98133",
+      "scope": "col_10B98133"
+    },
+    {
+      "foreground": "#919191FF",
+      "background": "#111113FF",
+      "scope": "col_111113FF"
+    },
+    {
+      "foreground": "#8C8C8CFF",
+      "background": "#3B82F619",
+      "scope": "col_3B82F619"
+    },
+    {
+      "foreground": "#FAFAFAFF",
+      "background": "#3B82F6FF",
+      "scope": "col_3B82F6FF"
+    },
+    {
+      "foreground": "#3C3C3CFF",
+      "background": "#93C5FDFF",
+      "scope": "col_93C5FDFF"
+    },
+    {
+      "foreground": "#A3A3A3FF",
+      "background": "#EAB30833",
+      "scope": "col_EAB30833"
+    },
+    {
+      "foreground": "#A9A9A9FF",
+      "background": "#2E2A14FF",
+      "scope": "col_2E2A14FF"
+    },
+    {
+      "foreground": "#575757FF",
+      "background": "#FDE047FF",
+      "scope": "col_FDE047FF"
+    },
+    {
+      "foreground": "#C0C0C0FF",
+      "background": "#3F3F46FF",
+      "scope": "col_3F3F46FF"
+    },
+    {
+      "foreground": "#353535FF",
+      "background": "#5ADCDCFF",
+      "scope": "col_5ADCDCFF"
+    },
+    {
+      "foreground": "#A7A7A7FF",
+      "background": "#27272AFF",
+      "scope": "col_27272AFF"
+    },
+    {
+      "foreground": "#858585FF",
+      "scope": "col_100000FF",
+      "background": "#100000FF"
+    },
+    {
+      "foreground": "#F6F6F6FF",
+      "scope": "col_767676FF",
+      "background": "#767676FF"
+    },
+    {
+      "foreground": "#383838FF",
+      "scope": "col_5FD7FFFF",
+      "background": "#5FD7FFFF"
+    },
+    {
+      "background": "#20000001",
+      "scope": "col_20000001",
+      "foreground": "#808080FF"
+    },
+    {
+      "background": "#0A0A0AFF",
+      "scope": "col_0A0A0AFF",
+      "foreground": "#8A8A8AFF"
+    },
+    {
+      "background": "#C2379DFF",
+      "scope": "col_C2379DFF",
+      "foreground": "#ECECECFF"
+    },
+    {
+      "background": "#D0D0D0FF",
+      "scope": "col_D0D0D0FF",
+      "foreground": "#505050FF"
+    },
+    {
+      "background": "#110000FF",
+      "scope": "col_110000FF",
+      "foreground": "#858585FF"
+    },
+    {
+      "background": "#DC143CFF",
+      "scope": "col_DC143CFF",
+      "foreground": "#D4D4D4FF"
+    },
+    {
+      "background": "#7A1F2BFF",
+      "scope": "col_7A1F2BFF",
+      "foreground": "#BCBCBCFF"
+    },
+    {
+      "background": "#E6D9CAFF",
+      "scope": "col_E6D9CAFF",
+      "foreground": "#5B5B5BFF"
+    },
+    {
+      "background": "#9C2B3CFF",
+      "scope": "col_9C2B3CFF",
+      "foreground": "#CFCFCFFF"
+    },
+    {
+      "background": "#C62828FF",
+      "scope": "col_C62828FF",
+      "foreground": "#D7D7D7FF"
+    },
+    {
+      "background": "#2C3037FF",
+      "scope": "col_2C3037FF",
+      "foreground": "#B0B0B0FF"
+    },
+    {
+      "background": "#B26A00FF",
+      "scope": "col_B26A00FF",
+      "foreground": "#F3F3F3FF"
+    },
+    {
+      "background": "#3A2C10FF",
+      "scope": "col_3A2C10FF",
+      "foreground": "#ADADADFF"
+    },
+    {
+      "background": "#FDE8E8FF",
+      "scope": "col_FDE8E8FF",
+      "foreground": "#6E6E6EFF"
+    },
+    {
+      "background": "#FF8A80FF",
+      "scope": "col_FF8A80FF",
+      "foreground": "#2C2C2CFF"
+    },
+    {
+      "background": "#FBFBFCFF",
+      "scope": "col_FBFBFCFF",
+      "foreground": "#7B7B7BFF"
+    },
+    {
+      "background": "#D8DCE1FF",
+      "scope": "col_D8DCE1FF",
+      "foreground": "#5B5B5BFF"
+    },
+    {
+      "background": "#14161AFF",
+      "scope": "col_14161AFF",
+      "foreground": "#969696FF"
+    },
+    {
+      "background": "#9AA1ABFF",
+      "scope": "col_9AA1ABFF",
+      "foreground": "#202020FF"
+    },
+    {
+      "background": "#E4E6EAFF",
+      "scope": "col_E4E6EAFF",
+      "foreground": "#666666FF"
+    },
+    {
+      "background": "#1B7F3AFF",
+      "scope": "col_1B7F3AFF",
+      "foreground": "#D9D9D9FF"
+    },
+    {
+      "background": "#6FD08CFF",
+      "scope": "col_6FD08CFF",
+      "foreground": "#2B2B2BFF"
+    },
+    {
+      "background": "#1D2024FF",
+      "scope": "col_1D2024FF",
+      "foreground": "#A0A0A0FF"
+    },
+    {
+      "background": "#3A1C1CFF",
+      "scope": "col_3A1C1CFF",
+      "foreground": "#A5A5A5FF"
+    },
+    {
+      "background": "#1B1E23FF",
+      "scope": "col_1B1E23FF",
+      "foreground": "#9E9E9EFF"
+    },
+    {
+      "background": "#FFB74DFF",
+      "scope": "col_FFB74DFF",
+      "foreground": "#404040FF"
+    },
+    {
+      "background": "#FFF4E0FF",
+      "scope": "col_FFF4E0FF",
+      "foreground": "#757575FF"
+    },
+    {
+      "foreground": "#434343FF",
+      "scope": "col_E5C07BFF",
+      "background": "#E5C07BFF"
+    },
+    {
+      "foreground": "#E0E0E0FF",
+      "scope": "col_CD3131FF",
+      "background": "#CD3131FF"
+    },
+    {
+      "foreground": "#FFFFFFFF",
+      "scope": "col_11A8CDFF",
+      "background": "#11A8CDFF"
+    },
+    {
+      "foreground": "#F3F3F3FF",
+      "scope": "col_BC3FBCFF",
+      "background": "#BC3FBCFF"
+    },
+    {
+      "foreground": "#100100100FF",
+      "scope": "col_3B8EEAFF",
+      "background": "#3B8EEAFF"
+    },
+    {
+      "foreground": "#FDFDFDFF",
+      "scope": "col_F14C4CFF",
+      "background": "#F14C4CFF"
+    },
+    {
+      "foreground": "#101010FF",
+      "scope": "col_E06C75FF",
+      "background": "#E06C75FF"
+    },
+    {
+      "foreground": "#111111FF",
+      "scope": "col_29B8DBFF",
+      "background": "#29B8DBFF"
+    },
+    {
+      "foreground": "#1B1B1BFF",
+      "scope": "col_56B6C2FF",
+      "background": "#56B6C2FF"
+    },
+    {
+      "foreground": "#4D4D4DFF",
+      "scope": "col_E5E510FF",
+      "background": "#E5E510FF"
+    },
+    {
+      "foreground": "#E4E4E4FF",
+      "scope": "col_2472C8FF",
+      "background": "#2472C8FF"
+    },
+    {
+      "foreground": "#1B1B1BFF",
+      "scope": "col_C678DDFF",
+      "background": "#C678DDFF"
+    },
+    {
+      "foreground": "#2E2E2EFF",
+      "scope": "col_98C379FF",
+      "background": "#98C379FF"
+    },
+    {
+      "foreground": "#616161FF",
+      "scope": "col_F5F543FF",
+      "background": "#F5F543FF"
+    },
+    {
+      "foreground": "#1F1F1FFF",
+      "scope": "col_61AFEFFF",
+      "background": "#61AFEFFF"
+    },
+    {
+      "foreground": "#151515FF",
+      "scope": "col_23D18BFF",
+      "background": "#23D18BFF"
+    },
+    {
+      "foreground": "#1A1A1AFF",
+      "scope": "col_D670D6FF",
+      "background": "#D670D6FF"
+    },
+    {
+      "foreground": "#F4F4F4FF",
+      "scope": "col_0DBC0DFF",
+      "background": "#0DBC0DFF"
+    },
+    {
+      "foreground": "#E6E6E6FF",
+      "scope": "col_666666FF",
+      "background": "#666666FF"
+    },
+    {
+      "foreground": "#E2E2E2FF",
+      "scope": "col_7C3AEDFF",
+      "background": "#7C3AEDFF"
+    },
+    {
+      "foreground": "#070707FF",
+      "scope": "col_D97706FF",
+      "background": "#D97706FF"
+    },
+    {
+      "foreground": "#8D8D8DFF",
+      "scope": "col_04130AFF",
+      "background": "#04130AFF"
+    },
+    {
+      "foreground": "#EFEFEFFF",
+      "scope": "col_16A34AFF",
+      "background": "#16A34AFF"
+    },
+    {
+      "foreground": "#929292FF",
+      "scope": "col_1A1100FF",
+      "background": "#1A1100FF"
+    },
+    {
+      "foreground": "#333333FF",
+      "background": "#FFAF00FF",
+      "scope": "col_FFAF00FF"
+    },
+    {
+      "foreground": "#1B1B1BFF",
+      "background": "#FF8700FF",
+      "scope": "col_FF8700FF"
+    },
+    {
+      "foreground": "#E6E6E6FF",
+      "background": "#2A6FD6FF",
+      "scope": "col_2A6FD6FF"
+    },
+    {
+      "foreground": "#929292FF",
+      "background": "#101315FF",
+      "scope": "col_101315FF"
+    },
+    {
+      "foreground": "#5E5E5EFF",
+      "background": "#B5F0EAFF",
+      "scope": "col_B5F0EAFF"
+    },
+    {
+      "foreground": "#F7F7F7FF",
+      "background": "#3C9D4EFF",
+      "scope": "col_3C9D4EFF"
+    },
+    {
+      "foreground": "#4E4E4EFF",
+      "background": "#A8D8FFFF",
+      "scope": "col_A8D8FFFF"
+    },
+    {
+      "foreground": "#CFCFCFFF",
+      "background": "#B3261EFF",
+      "scope": "col_B3261EFF"
+    },
+    {
+      "foreground": "#DEDEDEFF",
+      "background": "#0D7F8CFF",
+      "scope": "col_0D7F8CFF"
+    },
+    {
+      "foreground": "#4F4F4FFF",
+      "background": "#FFD23FFF",
+      "scope": "col_FFD23FFF"
+    },
+    {
+      "foreground": "#1F1F1FFF",
+      "background": "#93A4A7FF",
+      "scope": "col_93A4A7FF"
+    },
+    {
+      "foreground": "#6A6A6AFF",
+      "background": "#E4ECEDFF",
+      "scope": "col_E4ECEDFF"
+    },
+    {
+      "foreground": "#C4C4C4FF",
+      "background": "#7B2D26FF",
+      "scope": "col_7B2D26FF"
+    },
+    {
+      "foreground": "#5C5C5CFF",
+      "background": "#D5DFE0FF",
+      "scope": "col_D5DFE0FF"
+    },
+    {
+      "foreground": "#9B9B9BFF",
+      "background": "#171C1EFF",
+      "scope": "col_171C1EFF"
+    },
+    {
+      "foreground": "#909090FF",
+      "background": "#0D1114FF",
+      "scope": "col_0D1114FF"
+    },
+    {
+      "foreground": "#E7E7E7FF",
+      "background": "#5C6B6FFF",
+      "scope": "col_5C6B6FFF"
+    },
+    {
+      "foreground": "#7C7C7CFF",
+      "background": "#FBFCFCFF",
+      "scope": "col_FBFCFCFF"
+    },
+    {
+      "foreground": "#494949FF",
+      "background": "#FFB4ABFF",
+      "scope": "col_FFB4ABFF"
+    },
+    {
+      "foreground": "#A1A1A1FF",
+      "background": "#1B2326FF",
+      "scope": "col_1B2326FF"
+    },
+    {
+      "foreground": "#B3B3B3FF",
+      "background": "#2A3639FF",
+      "scope": "col_2A3639FF"
+    },
+    {
+      "foreground": "#6C6C6CFF",
+      "background": "#E2F0F1FF",
+      "scope": "col_E2F0F1FF"
+    },
+    {
+      "foreground": "#A2A2A2FF",
+      "background": "#102A2CFF",
+      "scope": "col_102A2CFF"
+    },
+    {
+      "foreground": "#D9D9D9FF",
+      "background": "#1B7F3BFF",
+      "scope": "col_1B7F3BFF"
+    },
+    {
+      "foreground": "#E0E0E0FF",
+      "background": "#C0392BFF",
+      "scope": "col_C0392BFF"
+    },
+    {
+      "foreground": "#434343FF",
+      "background": "#8FE3A5FF",
+      "scope": "col_8FE3A5FF"
+    },
+    {
+      "foreground": "#AFAFAFFF",
+      "background": "#15401FFF",
+      "scope": "col_15401FFF"
+    },
+    {
+      "foreground": "#1A1A1AFF",
+      "background": "#60A5FAFF",
+      "scope": "col_60A5FAFF"
+    },
+    {
+      "foreground": "#A6A6A6FF",
+      "background": "#3A1F18FF",
+      "scope": "col_3A1F18FF"
+    },
+    {
+      "foreground": "#AFAFAFFF",
+      "background": "#3D2E0FFF",
+      "scope": "col_3D2E0FFF"
+    },
+    {
+      "foreground": "#AFAFAFFF",
+      "background": "#0F3D3AFF",
+      "scope": "col_0F3D3AFF"
+    },
+    {
+      "foreground": "#B6B6B6FF",
+      "background": "#4A3410FF",
+      "scope": "col_4A3410FF"
+    },
+    {
+      "foreground": "#E8E8E8FF",
+      "background": "#C026D3FF",
+      "scope": "col_C026D3FF"
+    },
+    {
+      "foreground": "#A4A4A4FF",
+      "background": "#3D1A1AFF",
+      "scope": "col_3D1A1AFF"
+    },
+    {
+      "foreground": "#F8F8F8FF",
+      "background": "#787878FF",
+      "scope": "col_787878FF"
+    },
+    {
+      "foreground": "#ACACACFF",
+      "background": "#17304FFF",
+      "scope": "col_17304FFF"
+    },
+    {
+      "foreground": "#AFAFAFFF",
+      "background": "#43204AFF",
+      "scope": "col_43204AFF"
+    },
+    {
+      "foreground": "#A6A6A6FF",
+      "background": "#2A1F3DFF",
+      "scope": "col_2A1F3DFF"
+    },
+    {
+      "foreground": "#272727FF",
+      "background": "#F59E0BFF",
+      "scope": "col_F59E0BFF"
+    },
+    {
+      "foreground": "#AFAFAFFF",
+      "background": "#1D3347FF",
+      "scope": "col_1D3347FF"
+    },
+    {
+      "foreground": "#AAAAAAFF",
+      "background": "#2A2A2AFF",
+      "scope": "col_2A2A2AFF"
+    },
+    {
+      "foreground": "#ABABABFF",
+      "background": "#2B2350FF",
+      "scope": "col_2B2350FF"
+    },
+    {
+      "foreground": "#F2F2F2FF",
+      "background": "#6B7280FF",
+      "scope": "col_6B7280FF"
+    },
+    {
       "background": "#88888811",
       "scope": "col_88888811",
       "foreground": "#898989FF"

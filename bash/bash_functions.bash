@@ -106,31 +106,6 @@ arch2bit() {
   done)
 }
 
-: ${arm_linux_gnueabihf_CFLAGS="-march=armv7-a -mtune=cortex-a7 -mfpu=neon-vfpv4"}
-: ${arm_linux_gnueabihf_CXXFLAGS=$arm_linux_gnueabihf_CFLAGS}
-
-arm-linux-gnueabihf-make() { 
-  (FNAME=${FUNCNAME[0]}
-		CHOST=${FNAME%-make};
-declare \
-	CC="$CHOST-gcc${SYSROOT:+ --sysroot="$SYSROOT"}"  \
-CXX="$CHOST-g++${SYSROOT:+ --sysroot="$SYSROOT"}" 
-
-		for VAR in CCFLAGS CXXFLAGS ; do 
-			eval "${VAR%FLAGS}=\"\$${VAR%FLAGS} \$${CHOST//-/_}_$VAR\""
-		done
-
-		set -- make CC="$CC" {CXX,CCLD,LINK}="$CXX" "$@" 
-
-		if [ -n "$SYSROOT" -a -d "$SYSROOT" ]; then
-		[ -z "$PKG_CONFIG_PATH" ] && export PKG_CONFIG_PATH="$(ls -d $SYSROOT/{usr/,}{lib/,share/}{,*/}pkgconfig 2>/dev/null |implode :)"
-		[ -z "$PKG_CONFIG_SYSROOT_DIR" ] && export PKG_CONFIG_SYSROOT_DIR="$SYSROOT"
-    fi
-		[ "$DEBUG" = true ] && set -x
-
-		"$@")
-}
-
 array()
 {
     local IFS="$ARRAY_s";
@@ -574,6 +549,18 @@ cleanup-desktop() {
   )
 }
 
+cmake_args() {
+ (for BUILDDIR; do
+    sed -n '
+    /-ADVANCED/d
+    /-NOTFOUND/d
+    /=$/d
+    s|:[^=]*=\(.*\)|="\1"|p
+  
+  ' "$BUILDDIR"/CMakeCache.txt
+  done)
+}
+
 cmakebuild()
 { 
     builddir=build/cmake
@@ -662,18 +649,6 @@ exit ${R:-0}
         R=$? 
         [ "$R" = 0 ] && notice "cmakebuild done!"
        #rm -vf -- $X_RM_O {cmake,make,install}.log
-}
-
-cmake_args() {
- (for BUILDDIR; do
-    sed -n '
-    /-ADVANCED/d
-    /-NOTFOUND/d
-    /=$/d
-    s|:[^=]*=\(.*\)|="\1"|p
-  
-  ' "$BUILDDIR"/CMakeCache.txt
-  done)
 }
 
 cmake_sourcedir() {
@@ -867,6 +842,11 @@ convert-boot-file()
    )
 }
 
+count1()
+{ 
+    qjs -e "print('${1}'.split('').filter(i => i=='1').length)"
+}
+
 count-in-dir()
 {
          (LIST="$1"; shift; for ARG; do
@@ -890,18 +870,9 @@ count() {
         echo $#
 }
 
-count1()
-{ 
-    qjs -e "print('${1}'.split('').filter(i => i=='1').length)"
-}
-
 countv()
 {
   (eval "set -- \${$1}; echo \$#")
-}
-
-cpan-inst() {
- for-each 'verbosecmd -1+=cpan.inst.log -2=1 cpan -i "${1//-/::}" ;  verbosecmd writefile -a cpan.inst.$? "$1"'  ${@:-$(<~/cpan-inst.list)}
 }
 
 cpan-install()
@@ -910,6 +881,10 @@ cpan-install()
     do
         perl -MCPAN -e "CPAN::Shell->notest\('install', '$ARG'\)";
     done
+}
+
+cpan-inst() {
+ for-each 'verbosecmd -1+=cpan.inst.log -2=1 cpan -i "${1//-/::}" ;  verbosecmd writefile -a cpan.inst.$? "$1"'  ${@:-$(<~/cpan-inst.list)}
 }
 
 cpan-search()
@@ -923,85 +898,6 @@ cpan-search()
             dlynx.sh "$URL" | grep-archives.sh | sort -V | tail -n1
         };
     done )
-}
-
-chr2dec() {
-    echo "set ascii [scan \"$1\" \"%c\"]; puts -nonewline [format \"%d\" \${ascii}]" | tclsh
-}
-
-create-win-kbd-shortcut() {
-  N=0; for A; do case "$A" in
-      "ALT" | "alt") N=$((N | 0x00140000)) ;;
-      "CTRL" | "ctrl" | "CONTROL" | "control") N=$((N | 0x00120000)) ;;
-      "SHIFT" | "shift") N=$((N | 0x00110000)) ;;
-      ?) N=$(( N | $(chr2dec "$A") )) ;;
-    esac; done; printf "%d" "$N"
-    ([ "$DEBUG" = true ] && echo + create-win-kbd-shortcut "$@" "$(printf "(=0x%02x/%d)\n" "$N" "$N"))" 1>&2
- 
- )
-}
-
-create-qttabbar-applications() { 
- ( : ${SPACE=" "}
-   : ${BS="\\"}
-   : ${NL="
-"}; kbdcode=65
-    tmpfile=$(mktemp)
-   trap 'rm -f "$tmpfile"' EXIT
-echo "REGEDIT4"
-  echo
-  echo '[HKEY_CURRENT_USER\Software\Quizo\QTTabBar\AppLauncher]'
-  for file; do
-    file=$(realpath "$file")
-    fn=${file##*/}
-    case "$file" in
-      *.lnk)  winpath=$(cygpath -aw "$(readshortcut "$file")");name=$(basename "$file" .lnk); workdir=$(readshortcut -g "$file") ;;
-      *) winpath=$(cygpath -aw "$file"); name=$(basename "${file%.*}"); name=${name##*Start};  workdir=${file%/*} ;;
-    esac 
-    case "$file" in
-      Start?*.exe) arg="%C%" ;;
-      *) arg="" ;;
-    esac
-     #workdir=$(cygpath -aw "$workdir")
-     case "$workdir" in 
-       *:) workdir="$workdir/" ;;
-     esac
-     workdir=${workdir//"/"/"\\\\"}
-     if [ -n "$kbdcode" -a "${kbdcode:-0}" -gt 0 ] 2>/dev/null; then
-       [ "$kbdcode" -eq 57 ] && kbdcode= key=0 ||   kbdcode=$((kbdcode+1))
-       [ "$kbdcode" -gt 90 ] && kbdcode=49
-     fi
-     
-     if [ -n "$kbdcode" -a "${kbdcode:-0}" -gt 0 ] 2>/dev/null; then
-       winkbd=$(list SHIFT ALT $(asc2chr "$kbdcode"))
-     else
-       winkbd=
-     fi
-     
-
-     [ -n "$winkbd" ] && key="$(create-win-kbd-shortcut $winkbd)" || key=0
-     
-     [ "$DEBUG" = true ] && echo "file='$file' name='$name' arg='$arg' kbdcode='$kbdcode' winkbd='${winkbd//$NL/$SPACE}' key='$key'" 1>&2
-     
-     echo -n -e "${winpath//$BS/$BS$BS}\x00${arg//$BS/$BS$BS}\x00${workdir//$BS/$BS$BS}\x00${key}\x00\x00\x00" >"$tmpfile"
-     [ "$DEBUG" = true ] && sed "s,\\\\,\\\\\\\\,g; s,\\x00,|,g ; s|.*|regstr='&'\n|" "$tmpfile" 1>&2
-     #hexdump -C <"$tmpfile" 1>&2
-   (set -- $( hexdump -C <"$tmpfile" |
-      sed '
-        s,|.*,,
-        s,^\s\+,,
-        s,\s\+, ,g
-        :lp
-        N
-        $! { b lp }
-        s,[[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]]\+\s*,,g
-        s,|[^\n]*\n,,g
-        s,\s\+,\n,g
-        p
-      ' -n)
-    echo "\"$name\"=hex(7):$(implode , <<<"$*")" 
-   )
-  done) | unix2dos
 }
 
 create-shortcut()
@@ -1114,8 +1010,6 @@ cut-ls-l()
     eval "$CMD" )
 }
 
-
-
 cut-num() {
  (unset N
  while :; do
@@ -1165,6 +1059,55 @@ cut-ver() {
   's,[.-][[:digit:]][_+[:alnum:]~]*$,,g ;; s,[.-][[:digit:]]*\(rc[[:digit:]]\)\?\(b[[:digit:]]\)\?\(git[_0-9]\)\?\(svn[_0-9]\)\?\(linux\)\?\(v[[:digit:]]\)\?\(beta[_0-9]\)\?\(alpha[_0-9]\)\?\(a[_0-9]\)\?\(trunk\)\?\(release[_0-9]\)\?\(GIT\)\?\(SVN\)\?\(r[_0-9]\)\?\(dnh[_0-9]\)\?[[:digit:]][_+[:alnum:]~]*\.,.,g' | \
   sed \
   's,\.[[:digit:]][^.]*\.,.,g'
+}
+
+_cygpath()
+{
+    ( FMT="cygwin";
+    IFS="
+";
+    while :; do
+        case "$1" in
+            -w)
+                FMT="windows";
+                shift
+            ;;
+            -m)
+                FMT="mixed";
+                shift
+            ;;
+            *)
+                break
+            ;;
+        esac;
+    done;
+    unset CMD PRNT EXPR;
+    case "$FMT" in
+        mixed | windows)
+            vappend EXPR 's,^/cygdrive/\(.\)\(.*\),\1:\2,'
+        ;;
+        cygwin)
+            vappend EXPR 's,^\(.\):\(.*\),/cygdrive/\1\2,'
+        ;;
+    esac;
+    case "$FMT" in
+        mixed | cygwin)
+            vappend EXPR 's,\\,/,g'
+        ;;
+        windows)
+            vappend EXPR 's,/,\\,g'
+        ;;
+    esac;
+    FLTR="${SED-sed} -e \"\${EXPR}\"";
+    if [ $# -le 0 ]; then
+        PRNT="";
+    else
+        PRNT="echo \"\$*\"";
+    fi;
+    CMD="$PRNT";
+    [ "$FLTR" ] && CMD="${CMD:+$CMD|}$FLTR";
+    echo "! $CMD" 1>&2;
+    eval "$CMD" )
 }
 
 datasheet-url() {
@@ -1372,19 +1315,6 @@ device-of-file() {
   done)
 }
 
-diff-plus-minus()
-{
-    local IFS="$newline" d=$(diff -x .svn -ruN "$@" |
-      ${SED-sed} -n -e "/^[-+][-+][-+]\s\+$1/d"                -e "/^[-+][-+][-+]\s\+$2/d"                -e '/^[-+]/ s,^\(.\).*$,\1, p' 2>/dev/null);
-    IFS="-$newline ";
-    eval set -- $d;
-    local plus=$#;
-    IFS="+$newline ";
-    eval set -- $d;
-    local minus=$#;
-    echo "+$plus" "-$minus"
-}
-
 diffcmp()
 {
  (unset OPTS; while :; do
@@ -1408,6 +1338,19 @@ diffcmp()
     -e 's,^[-+][-+][-+]\s\+\([^"][^ \t]*\)\s.*,\1,p' \
     | ${SED-sed} -e "$DIREXPR" \
     | uniq)
+}
+
+diff-plus-minus()
+{
+    local IFS="$newline" d=$(diff -x .svn -ruN "$@" |
+      ${SED-sed} -n -e "/^[-+][-+][-+]\s\+$1/d"                -e "/^[-+][-+][-+]\s\+$2/d"                -e '/^[-+]/ s,^\(.\).*$,\1, p' 2>/dev/null);
+    IFS="-$newline ";
+    eval set -- $d;
+    local plus=$#;
+    IFS="+$newline ";
+    eval set -- $d;
+    local minus=$#;
+    echo "+$plus" "-$minus"
 }
 
 disk-device-for-partition()
@@ -1437,6 +1380,12 @@ disk-devices() {
 
 disk-devices() {
     foreach-partition 'echo "$DEV"'
+}
+
+diskfree()
+{
+    set -- `df -B1 -P "$@" | tail -n1`;
+    echo $4
 }
 
 disk-label() {
@@ -1528,12 +1477,6 @@ disk-size()
     echo $(( R * ${MUL-1} / ${DIV-1} )) )
 }
 
-diskfree()
-{
-    set -- `df -B1 -P "$@" | tail -n1`;
-    echo $4
-}
-
 divide-resolution()
 {
     ( WIDTH=${1%%${MULT_CHAR-x}*};
@@ -1559,40 +1502,6 @@ dospath()
         ;;
     esac;
     echo "$1" )
-}
-
-du-txt() {
-  (IFS="
-"
-  TMP="du.tmp$RANDOM"
-  : ${OUT=du.txt}
-  while :; do case "$1" in
-      -x|--debug) DEBUG=true
-        shift ;;
-      -0|--null|-a|--all|--apparent-size|-c|--total|-D|--dereference-args|--summarize|-H|--dereference-args|-h|--human-readable|--inodes|-L|--dereference|-l|--count-links|-P|--no-dereference|-S|--separate-dirs|--si|-h|-s|--summarize|--time|-x|--one-file-system|--help|--version|--block-size) pushv DU_ARGS "$1"
-        shift ;;
-      -B=*|-b=*|-d=*|-k=*|-m=*|-t=*|-X=*) pushv DU_ARGS "${1%%=*}" "${1#-?=}"
-        shift ;;
-      -B|-b|-d|-k|-m|-t|-X) pushv DU_ARGS "$1" "$2"
-        shift 2 ;;
-      -B*|-b*|-d*|-k*|-m*|-t*|-X*) A=${1#-?}
-        pushv DU_ARGS "${1%%$A}" "${A}"
-        shift ;;
-      --block-size=*|--exclude-from=*|--exclude=*|--files0-from=*|--max-depth=*|--threshold=*|--time-style=*|--time=*) pushv DU_ARGS "$1"
-        shift ;;
-      --block-size|--exclude|--exclude-from|--files0-from|--max-depth|--threshold|--time|--time-style) pushv DU_ARGS "$1=$2"
-        shift 2 ;;
-      *) break ;;
-    esac; done
-  echo -n >${TMP}
-  trap 'rm -f "$TMP"' EXIT
-  CMD='(du -x -s $DU_ARGS -- ${@-$(ls-dirs)})'
-  if [ -w "${TMP}" ]; then
-    CMD="${CMD} | (tee \"\$TMP\"; sort -n -k1 <\"\$TMP\" >$OUT; rm -f \"\$TMP\"; echo \"Saved list into $OUT\" 1>&2)"
-  fi
-  
-  [ "${DEBUG}" = true ] && echo "+ $CMD" >&2
-  eval "${CMD}")
 }
 
 dump-lynx() {
@@ -1687,6 +1596,40 @@ duration()
     done )
 }
 
+du-txt() {
+  (IFS="
+"
+  TMP="du.tmp$RANDOM"
+  : ${OUT=du.txt}
+  while :; do case "$1" in
+      -x|--debug) DEBUG=true
+        shift ;;
+      -0|--null|-a|--all|--apparent-size|-c|--total|-D|--dereference-args|--summarize|-H|--dereference-args|-h|--human-readable|--inodes|-L|--dereference|-l|--count-links|-P|--no-dereference|-S|--separate-dirs|--si|-h|-s|--summarize|--time|-x|--one-file-system|--help|--version|--block-size) pushv DU_ARGS "$1"
+        shift ;;
+      -B=*|-b=*|-d=*|-k=*|-m=*|-t=*|-X=*) pushv DU_ARGS "${1%%=*}" "${1#-?=}"
+        shift ;;
+      -B|-b|-d|-k|-m|-t|-X) pushv DU_ARGS "$1" "$2"
+        shift 2 ;;
+      -B*|-b*|-d*|-k*|-m*|-t*|-X*) A=${1#-?}
+        pushv DU_ARGS "${1%%$A}" "${A}"
+        shift ;;
+      --block-size=*|--exclude-from=*|--exclude=*|--files0-from=*|--max-depth=*|--threshold=*|--time-style=*|--time=*) pushv DU_ARGS "$1"
+        shift ;;
+      --block-size|--exclude|--exclude-from|--files0-from|--max-depth|--threshold|--time|--time-style) pushv DU_ARGS "$1=$2"
+        shift 2 ;;
+      *) break ;;
+    esac; done
+  echo -n >${TMP}
+  trap 'rm -f "$TMP"' EXIT
+  CMD='(du -x -s $DU_ARGS -- ${@-$(ls-dirs)})'
+  if [ -w "${TMP}" ]; then
+    CMD="${CMD} | (tee \"\$TMP\"; sort -n -k1 <\"\$TMP\" >$OUT; rm -f \"\$TMP\"; echo \"Saved list into $OUT\" 1>&2)"
+  fi
+  
+  [ "${DEBUG}" = true ] && echo "+ $CMD" >&2
+  eval "${CMD}")
+}
+
 each()
 {
     __=$1;
@@ -1711,6 +1654,13 @@ enable-some-swap()
     done )
 }
 
+errormsg()
+{
+    local retcode="${2:-$?}";
+    msg "ERROR: $@";
+    return "$retcode"
+}
+
 error()
 {
     local retcode="${2:-1}";
@@ -1720,13 +1670,6 @@ error()
     else
         exit "$retcode";
     fi
-}
-
-errormsg()
-{
-    local retcode="${2:-$?}";
-    msg "ERROR: $@";
-    return "$retcode"
 }
 
 escape-required()
@@ -1752,13 +1695,13 @@ eval-arith()
 
 
 
-explode_1() {
- (old_IFS="$IFS"; IFS="$1"; shift; set -- $*; IFS="$old_IFS"; echo "$*")
-}
 explode() {
- [ ${#1} -le 1 -a $# -gt 1 ] && explode_1 "$@" || (S="$1"; shift; IFS="
-"; [ $# -gt 0 ] && exec <<<"$*"
-  ${SED-sed} "s|${S//\"/\\\"}|\n|g")
+  [ ${#1} -le 1 -a $# -gt 1 ] && explode_1 "$@" || (
+    S="$1"; shift; IFS="
+"
+    [ $# -gt 0 ] && printf '%s\n' "$*" | ${SED-sed} "s|${S//\"/\\\"}|\n|g" ||
+      ${SED-sed} "s|${S//\"/\\\"}|\n|g"
+  )
 }
 
 explore () { 
@@ -1778,21 +1721,6 @@ explore () {
     : ${SYSTEMROOT=$SystemRoot};
      "$SYSTEMROOT/explorer.exe" "/n,/e,${p//$fs/$bs}" );
   done
-}
-
-extract-slackpkg()
-{
-    : ${DESTDIR=unpack};
-    mkdir -p "$DESTDIR";
-    l=$(${GREP-grep} "$1" pkgs.files );
-    pkgs=$(cut -d: -f1 <<<"$l" |sort -fu);
-    files=$(cut -d: -f2 <<<"$l" |sort -fu);
-    for pkg in $pkgs;
-    do
-        ( e=$(grep-e-expr $files);
-        test -n "$files" && ( set -x;
-        tar -C "$DESTDIR" -xvf "$pkg" $files 2> /dev/null ) );
-    done
 }
 
 extract-version()
@@ -1934,11 +1862,6 @@ filter-filemagic() {
 " file -- | ${SED-sed} -n -u "$EXPR")
 }
 
-filter-files-list()
-{
-    ${SED-sed} "s|/files\.list:|/|"
-}
-
 filter-filesize() {
   (OPS=
   IFS="
@@ -1969,6 +1892,11 @@ filter-filesize() {
 
   done; }
   )
+}
+
+filter-files-list()
+{
+    ${SED-sed} "s|/files\.list:|/|"
 }
 
 filter-foreach() {
@@ -2130,6 +2058,21 @@ filter-quoted-name()
   ${SED-sed} -n "s|.*\`\([^']\+\)'.*|\1|p"
 }
 
+filter()
+{
+    ( while read -r LINE; do
+        for PATTERN in "$@";
+        do
+            case "$LINE" in
+                $PATTERN)
+                    echo "$LINE";
+                    break
+                ;;
+            esac;
+        done;
+    done )
+}
+
 filter-test() {
  (IFS="
 " EXCLAM='! '
@@ -2156,21 +2099,6 @@ done'
 
   [ "$DEBUG" = true ] && echo "+ $CMD" 1>&2
   eval "$CMD")
-}
-
-filter()
-{
-    ( while read -r LINE; do
-        for PATTERN in "$@";
-        do
-            case "$LINE" in
-                $PATTERN)
-                    echo "$LINE";
-                    break
-                ;;
-            esac;
-        done;
-    done )
 }
 
 find-all() { 
@@ -2276,18 +2204,6 @@ for-each-char()
     done
 }
 
-for-each-partition()
-{
-    ( SCRIPT="$1";
-    shift;
-    blkid "$@" | while read -r LINE; do
-        DEV=${LINE%%": "*};
-        VALUES=${LINE#*": "};
-        ( eval "$VALUES";
-        eval "$SCRIPT" );
-    done )
-}
-
 foreach-mount()
 {
     local old_IFS="$IFS";
@@ -2299,6 +2215,18 @@ foreach-mount()
         done < /proc/mounts
     };
     IFS="$old_IFS"
+}
+
+for-each-partition()
+{
+    ( SCRIPT="$1";
+    shift;
+    blkid "$@" | while read -r LINE; do
+        DEV=${LINE%%": "*};
+        VALUES=${LINE#*": "};
+        ( eval "$VALUES";
+        eval "$SCRIPT" );
+    done )
 }
 
 foreach-partition() {
@@ -2483,14 +2411,6 @@ get-dotfiles()
 get-eagle-file() {
   tasklist /fi "IMAGENAME eq eagle*" /v /fo list 2>&1 | sed -n \
   's,\\,/,g; s,\r*$,,; /Window Title:/ s,.* - \(.*\) - EAGLE.*,\1,p'
-}
-
-get-ebooks() {
-  export \
-      DATABASE=$(cygpath -am "${USERPROFILE}/AppData/Roaming/Locate32/files.dbs"); ls $LS_ARGS -td -- $((locate32.sh -E{pdf,epub,mobi,azw3,djv,djvu} | grep -i -E '(books|calibre)' \ find-media.sh -E{pdf,epub,mobi,azw3,djv,djvu} calibre books) | \
-  sort \
-  -f \
-  -u)
 }
 
 get-exports() {
@@ -2696,6 +2616,11 @@ get-shortcut()
      done)
 }
 
+getuuid()
+{
+    blkid "$@" | ${SED-sed} -n "/ UUID=/ { s,.* UUID=\"\?,, ;; s,\".*,, ;; p }"
+}
+
 get-volume-list() {
  (
 
@@ -2728,11 +2653,6 @@ get-volume-path() {
 #
 #   done
 )
-}
-
-getuuid()
-{
-    blkid "$@" | ${SED-sed} -n "/ UUID=/ { s,.* UUID=\"\?,, ;; s,\".*,, ;; p }"
 }
 
 git-branches()
@@ -2902,9 +2822,11 @@ git-set-remote()
 
 grep-e-expr()
 {
-  [ $# -gt 0 ] && exec <<<"$*"
-
-  sed 's,[().*?|\\+],\\&,g ; s,\[,\\[,g ; s,\],\\],g' | implode "|" | sed 's,.*,(&),'
+  if [ $# -gt 0 ]; then
+    printf '%s\n' "$*"
+  else
+    cat
+  fi | sed 's,[().*?|\\+],\\&,g ; s,\[,\\[,g ; s,\],\\],g' | implode "|" | sed 's,.*,(&),'
 }
 
 grep-e()
@@ -2926,6 +2848,25 @@ grep-e()
         esac;
     done;
     ${GREP-grep} -E $ARGS "$(grep-e-expr $WORDS)" ${LAST:+$LAST} )
+}
+
+grephexnums()
+{
+    ( IFS="|";
+    unset ARGS;
+    while :; do
+        case "$1" in
+            -*)
+                ARGS="${ARGS+$ARGS$IFS}$1";
+                shift
+            ;;
+            *)
+                break
+            ;;
+        esac;
+    done;
+    set -x;
+    ${GREP-grep} -E $ARGS "(${*#0x})" )
 }
 
  grep-in-index() {
@@ -2973,44 +2914,6 @@ grep-v-unneeded-pkgs()
 	 help info support demos bzr svn git hg
 
  ${GREP-grep} -v -E "\-$(grep-e-expr "$@")(\$|\\s)")
-}
-
-grephexnums()
-{
-    ( IFS="|";
-    unset ARGS;
-    while :; do
-        case "$1" in
-            -*)
-                ARGS="${ARGS+$ARGS$IFS}$1";
-                shift
-            ;;
-            *)
-                break
-            ;;
-        esac;
-    done;
-    set -x;
-    ${GREP-grep} -E $ARGS "(${*#0x})" )
-}
-
-grub-device-string()
-{
-    ( 
-    
-   grubdisk=$(lookup-grub-devicemap "$1")    
-   if [ -n "$grubdisk" ]; then
-	  device_number=${grubdisk#?hd}
-	  device_number=${device_number%")"}
-	else
-    device_number=` disk-device-number "$1" `;
-    fi
-    
-    
-    
-    partition_number=` disk-partition-number "$1" `;
-    [ "$partition_number" ] && partition_number=$((partition_number-1));
-    echo "(hd${device_number}${partition_number:+,${partition_number}})" )
 }
 
 grub2-device-string()
@@ -3104,6 +3007,78 @@ grub2-search-for-device()
     echo "${2}search --no-floppy --fs-uuid --set" $UUID )
 }
 
+grub-device-string()
+{
+    ( 
+    
+   grubdisk=$(lookup-grub-devicemap "$1")    
+   if [ -n "$grubdisk" ]; then
+	  device_number=${grubdisk#?hd}
+	  device_number=${device_number%")"}
+	else
+    device_number=` disk-device-number "$1" `;
+    fi
+    
+    
+    
+    partition_number=` disk-partition-number "$1" `;
+    [ "$partition_number" ] && partition_number=$((partition_number-1));
+    echo "(hd${device_number}${partition_number:+,${partition_number}})" )
+}
+
+hex2bin() {
+ (
+  for N ; do
+    
+    echo "binary scan [binary format H* \"${N#0x}\"] B* b
+puts \$b"
+  done) | tclsh| addprefix "${P-0b}"
+}
+
+hex2chr()
+{
+    echo "puts -nonewline [format \"%c\" 0x$1]" | tclsh
+}
+
+hex2dec() {
+ (for N; do
+    eval "echo \$((0x${N#0x}))"
+  done)
+}
+
+hex2oct() {
+ (for NUM; do
+   eval "dec2oct \$((0x${NUM#0x}))"
+  done)
+}
+
+hexdump-printfable()
+{
+    . require str;
+    hexdump -C -v < "$1" | ${SED-sed} "s,^\([0-9a-f]\+\)\s\+\(.*\),\2 #0x\1, ; #s,0x0000,0x," | ${SED-sed} "s,|[^|]*|,, ; s,^, ," | ${SED-sed} "s,\s\+\([0-9a-f][0-9a-f]\), 0x\\1,g" | ${SED-sed} "s,^,printf \"$(str_repeat 16 %c)\\\n\" ,"
+}
+
+hexnums-dash()
+{
+    ${SED-sed} "s,[0-9A-Fa-f][0-9A-Fa-f],&-\\\\?,g"
+}
+
+hexnums-to-bin()
+{
+    ( require str;
+    unset NL;
+    case $1 in
+        -l)
+            shift;
+            NL="
+"
+        ;;
+    esac;
+    IFS=" ";
+    OUT=` echo "puts -nonewline \"[format $(str_repeat $#  %c) $* ]\""|tclsh `;
+    echo -n "$OUT$NL" )
+}
+
 hex-to-bin()
 {
     local chars=`str_to_list "$1"`;
@@ -3167,59 +3142,6 @@ hex-to-bin()
 hex-to-dec()
 {
     eval 'echo $((0x'${1%% *}'))'
-}
-
-hex2bin() {
- (
-  for N ; do
-    
-    echo "binary scan [binary format H* \"${N#0x}\"] B* b
-puts \$b"
-  done) | tclsh| addprefix "${P-0b}"
-}
-
-hex2chr()
-{
-    echo "puts -nonewline [format \"%c\" 0x$1]" | tclsh
-}
-
-hex2dec() {
- (for N; do
-    eval "echo \$((0x${N#0x}))"
-  done)
-}
-
-hex2oct() {
- (for NUM; do
-   eval "dec2oct \$((0x${NUM#0x}))"
-  done)
-}
-
-hexdump-printfable()
-{
-    . require str;
-    hexdump -C -v < "$1" | ${SED-sed} "s,^\([0-9a-f]\+\)\s\+\(.*\),\2 #0x\1, ; #s,0x0000,0x," | ${SED-sed} "s,|[^|]*|,, ; s,^, ," | ${SED-sed} "s,\s\+\([0-9a-f][0-9a-f]\), 0x\\1,g" | ${SED-sed} "s,^,printf \"$(str_repeat 16 %c)\\\n\" ,"
-}
-
-hexnums-dash()
-{
-    ${SED-sed} "s,[0-9A-Fa-f][0-9A-Fa-f],&-\\\\?,g"
-}
-
-hexnums-to-bin()
-{
-    ( require str;
-    unset NL;
-    case $1 in
-        -l)
-            shift;
-            NL="
-"
-        ;;
-    esac;
-    IFS=" ";
-    OUT=` echo "puts -nonewline \"[format $(str_repeat $#  %c) $* ]\""|tclsh `;
-    echo -n "$OUT$NL" )
 }
 
 hsl()
@@ -3382,14 +3304,6 @@ icacls-r() {
   done)
 }
 
-id3()
-{
-    $ID3V2 -l "$@" | ${SED-sed} "
-  s,^\([^ ]\+\) ([^:]*):\s\?\(.*\),\1=\2,
-   s,.* info for s\?,,
-  /:$/! { /^[0-9A-Z]\+=/! { s/ *\([^ ]\+\) *: */\n\1=/g; s,\s*\n\s*,\n,g; s,^\n,,; s,\n$,,; s,\n\n,,g; }; }" | ${SED-sed} "/:$/ { p; n; :lp; N; /:\$/! { s,\n, ,g;  b lp; }; P }"
-}
-
 id3dump()
 {
     ( IFS="
@@ -3414,6 +3328,14 @@ id3dump()
 id3get()
 {
     ( id3dump "$1" 2>&1 | ${GREP-grep} "^$2" | ${SED-sed} 's,^[^:=]*[:=]\s*,,' )
+}
+
+id3()
+{
+    $ID3V2 -l "$@" | ${SED-sed} "
+  s,^\([^ ]\+\) ([^:]*):\s\?\(.*\),\1=\2,
+   s,.* info for s\?,,
+  /:$/! { /^[0-9A-Z]\+=/! { s/ *\([^ ]\+\) *: */\n\1=/g; s,\s*\n\s*,\n,g; s,^\n,,; s,\n$,,; s,\n\n,,g; }; }" | ${SED-sed} "/:$/ { p; n; :lp; N; /:\$/! { s,\n, ,g;  b lp; }; P }"
 }
 
 imagedate()
@@ -3470,16 +3392,6 @@ importlibs()
     done
 }
 
-in-path()
-{
-    local dir IFS=:;
-    for dir in $PATH;
-    do
-        ( cd "$dir" 2> /dev/null && set -- $1 && test -e "$1" ) && return 0;
-    done;
-    return 127
-}
-
 inc()
 {
     expr "$1" + "${2-1}"
@@ -3488,6 +3400,13 @@ inc()
 incv()
 {
     eval "$1=\`expr \"\${$1}\" + \"${2-1}\"\`"
+}
+
+indexarg()
+{
+    ( I="$1";
+    shift;
+    eval echo "\${@:$I:1}" )
 }
 
 index-dir() {
@@ -3545,6 +3464,13 @@ index-of()
     exit 1 )
 }
 
+index()
+{
+    ( INDEX=`expr ${1:-0} + 1`;
+    shift;
+    echo "$*" | cut -b"$INDEX" )
+}
+
 index-tar()
 {
     ( while :; do
@@ -3568,24 +3494,20 @@ if [ $# -gt 1 ]; then
    eval "for ARG; do $DBG eval \"\$CMD\" ; done")
 }
 
-index()
-{
-    ( INDEX=`expr ${1:-0} + 1`;
-    shift;
-    echo "$*" | cut -b"$INDEX" )
-}
-
-indexarg()
-{
-    ( I="$1";
-    shift;
-    eval echo "\${@:$I:1}" )
-}
-
 indexv()
 {
  (shiftv "$@"
   eval "echo \"\${$1%%[\$IFS]*}\"")
+}
+
+in-path()
+{
+    local dir IFS=:;
+    for dir in $PATH;
+    do
+        ( cd "$dir" 2> /dev/null && set -- $1 && test -e "$1" ) && return 0;
+    done;
+    return 127
 }
 
 inputf()
@@ -3597,6 +3519,23 @@ inputf()
     while read __line__; do
         eval "$__cmds__";
     done
+}
+
+installpkg() {
+ (IFS="
+"
+  ARGS="$*"
+  if [ "${PKGDIR+set}" != set ]; then
+    set -- $(ls -d /m*/*/pmagic/pmodules{/extra,} 2>/dev/null)
+    test -d "$1" && PKGDIR="$1"
+    : ${PKGDIR="$PWD"}
+  fi
+  for ARG in $ARGS; do
+     case "$ARG" in
+       *://*) wget ${PKGDIR:+-P "$PKGDIR"} -c "$ARG"; ARG="$PKGDIR/${ARG##*/}" ;;
+     esac
+     command installpkg "$ARG"
+  done)
 }
 
 inst-slackpkg()
@@ -3650,30 +3589,13 @@ $IFS";
     done )
 }
 
-installpkg() {
- (IFS="
-"
-  ARGS="$*"
-  if [ "${PKGDIR+set}" != set ]; then
-    set -- $(ls -d /m*/*/pmagic/pmodules{/extra,} 2>/dev/null)
-    test -d "$1" && PKGDIR="$1"
-    : ${PKGDIR="$PWD"}
-  fi
-  for ARG in $ARGS; do
-     case "$ARG" in
-       *://*) wget ${PKGDIR:+-P "$PKGDIR"} -c "$ARG"; ARG="$PKGDIR/${ARG##*/}" ;;
-     esac
-     command installpkg "$ARG"
-  done)
+is-absolute()
+{
+    ! is-relative "$@"
 }
 
 is-a-tty() {
   eval "tty  0<&${1:-1} >/dev/null"
-}
-
-is-absolute()
-{
-    ! is-relative "$@"
 }
 
 is-binary()
@@ -3690,6 +3612,15 @@ is-binary()
 
 is-checking() {
   ps -aW | grep --color=auto --line-buffered --text -q chkdsk
+}
+
+isin() {
+ (needle="$1";
+  while [ "$#" -gt 1 ]; do
+    shift;
+    test "$needle" = "$1" && exit 0;
+  done;
+  exit 1)
 }
 
 is-interactive()
@@ -3712,6 +3643,13 @@ is-object()
             return 1
         ;;
     esac
+}
+
+iso-extract()
+{
+    ( NAME=`basename "$1" .iso`;
+    DEST=${2:-"$NAME"};
+    7z x -o"$DEST" "$1" )
 }
 
 is-pattern()
@@ -3775,22 +3713,6 @@ is-var()
         ;;
     esac;
     return 0
-}
-
-isin() {
- (needle="$1";
-  while [ "$#" -gt 1 ]; do
-    shift;
-    test "$needle" = "$1" && exit 0;
-  done;
-  exit 1)
-}
-
-iso-extract()
-{
-    ( NAME=`basename "$1" .iso`;
-    DEST=${2:-"$NAME"};
-    7z x -o"$DEST" "$1" )
 }
 
 join-lines() { 
@@ -4238,6 +4160,28 @@ list-lastitem()
     ${SED-sed} -n '$p'
 }
 
+list_lib_symbols()
+{
+ (unset OPTS
+  while :; do
+    case "$1" in
+        -*) OPTS="${OPTS:+$OPTS
+}$1" ;;
+        *) break ;;
+    esac
+  done
+  CMD='case "$LIB" in
+ *.a) ${NM-nm} -A $OPTS "$LIB" ;;
+ *.so*) ${OBJDUMP-objdump} -T $OPTS "$LIB" ;;
+ esac | addprefix "$LIB: "'
+  if [ $# -gt 0 ]; then
+    CMD="for LIB; do $CMD; done"
+  else
+    CMD="while read -r LIB; do $CMD; done"
+  fi
+  eval "$CMD")
+}
+
 list-mediapath() {
  (unset CMD
   while :; do
@@ -4258,203 +4202,6 @@ list-mediapath() {
   [ -n "$FILTER" ] &&	 CMD="($CMD) | $FILTER"
 [ "$DEBUG" = true ] && echo "CMD: $CMD" 1>&2
   eval "$CMD")
-}
-
-list-mingw-toolchains() {
-  require var
- ansicolor() {
-   (IFS=";"; echo -n -e "\033[${*}m")
- }
- NL="
-"
-  TS=$'\t'
-  BS="\\"
-  FS="/"
-  CR=$'\r'
-  evalcmd() {
-    CMD=$1
-    [ "$DEBUG" = true ] && {
-      OUT="+ ${ansi_red}${2:-CMD}${ansi_cyan}: ${ansi_none}$CMD"
-      OUT="${OUT//\\[!-0-9A-Za-z_.]/}"
-            echo -e "$OUT" 1>&2
-      case "$CMD" in
-      [A-Z_]*=*)
-      VN=${CMD%%[!A-Za-z0-9_]*} ;       eval 'echo "'$VN'=\"${'$VN'//$BS/$BS$BS}\""'
-      ;;
-      esac
-    }
-    eval "$CMD"
-  }
-  vdump() {
-   (
-    echo -n "-"
-   CMD=
-   LINESPACE=$'\n>'
-     for __VN; do
-      SQ="\\\"" TQ="\\\""
-      SEP=" "
-      case "$__VN" in
-        [!A-Za-z_]*)
-        CMD="${CMD:+$CMD\\n}"; continue ;;
-      esac
-      eval "__VV=\${$__VN}"
-      case "$__VV" in
-        *[!0-9A-Za-z_\ $NL]*) ;;
-        *)
-        SEP=' ' ;;
-      esac
-      case "$__VV" in
-        [A-Z]*) SQ='(' TQ=')'; SEP=' ' ;;
-        /*) SQ='(\\n  ' TQ='\n)'; SEP='\\n  ' ;;
-        -* | *" -"* | *"$NL-"*) SQ=' ' TQ='   '; SEP='\\n\\t' ;;
-        *"\\"*) SQ=\' TQ=\'; SEP=';' ;;
-      esac
-      CMD="${CMD:+$CMD${LINESPACE:-\\\\n}}${ansi_none}${ansi_yellow}$__VN${ansi_cyan}=${SQ:-\"}\${$__VN${SEP:+//\$NL/$SEP}}${TQ:-\"}${ansi_none}"
-    done
-    CMD=${CMD//"\\["/""}; CMD=${CMD//"\\]"/""}
-    CMD=${CMD//"$NL"/"\\n"}
-    DEBUG= evalcmd "echo -e \"$CMD\" 1>&2" DUMP)
-  }
- (unset ROOTS
-  while :; do
-    case "$1" in
-   -C | --nocolor) NOCOLOR=true; shift ;;
-      -x | --debug) DEBUG=true; shift ;;
-      -r | -rootdir | --rootdir) shift; while [ "$1" = "${1#-}" ]; do  IFS=" " pushv ROOTS "${1%[/\\]}/*/mingw??/bin/gcc"; shift; done ;;
-      -r=* | -rootdir=* | --rootir=*) V=${1#*=}; IFS=" " pushv ROOTS "${V%/}/*/mingw??/bin/gcc"; shift ;;
-      -r) V=${1#-?}; IFS=" " pushv ROOTS "${V%/}/*/mingw??/bin/gcc"; shift ;;
-      -c | -cc | --cc | --compiler) IFS=$nl pushv O CC ; shift ;;
-      -b | -basedir | --basedir) IFS=$nl pushv O BASEDIR ; shift ;;
-      -d | -hostdir | --hostdir) IFS=$nl pushv O HOSTDIR ; shift ;;
-      -v | -vars | --vars) IFS=$nl pushv O VARS; shift ;;
-      -p | -pathconv | --pathconv) PATHCONV="$2"; shift 2 ;; -p=* | -pathconv=* | --pathconv=*) IFS="$nl "; PATHCONV="${1#-*=}"
-      PATHCONV=${PATHCONV//" "/"${NL}"}; shift ;;
-      -t | -tool | --tool) IFS=$nl pushv TOOL "$2"; IFS=$nl pushv O TOOL_${2}; shift 2 ;; -t=* | -tool=* | --tool=*) IFS=$nl pushv TOOL "${1#*=}"
-      IFS=$nl pushv O TOOL_${1#*=}; shift 1 ;;
-      --defs | -defs) IFS=$nl pushv O DEFS; shift ;;
-      --cflags | -cflags) IFS=$nl pushv O CFLAGS; shift ;;
-      --cppflags | -cppflags) IFS=$nl pushv O CPPFLAGS; shift ;;
-      --cxxflags | -cxxflags) IFS=$nl pushv O CXXFLAGS; shift ;;
-      --includes | -includes) IFS=$nl pushv O INCLUDES; shift ;;
-      --libs | -libs) IFS=$nl pushv O LIBS; shift ;;
-        *) break ;;
-    esac
-  done
-  : ${PATHCONV="${PATHTOOL:-echo}${PATHTOOL:+
--m}"}
-  : ${O=NAME}
- evalcmd "ROOTS=\$(\${PATHCONV%%[^a-z]*} $ROOTS 2>/dev/null)" ROOTSCMD
- if [ "$NOCOLOR" = true ]; then
- unset ansi_{blue,bold,cyan,gray,green,magenta,none,red,yellow}
- fi
- sort -V <<<"$ROOTS" | while read -r CC; do
- CC=${CC%[!A-Za-z0-9.]}
- CC=${CC%"$CR"}
-   THREADS= EXCEPTIONS= REV= RTVER= SNAP=
-   TOOLEXE=
-    case "$CC" in
-      *x86_64*)
-      ARCH="x86_64" ;;
-      *i386*)
-      ARCH="i386" ;;
-      *i486*)
-      ARCH="i486" ;;
-      *i586*)
-      ARCH="i586" ;;
-      *i686*)
-      ARCH="i686" ;;
-      *)
-      ARCH="" ;;
-    esac
-    TARGET=${CC##*/bin/}; TARGET=${TARGET%%gcc}
-    TARGET=${TARGET%/}
-    DIR="${CC%/*}"
-    BASEDIR=${DIR%%/bin*}; BASEDIR=${BASEDIR%[!A-Za-z0-9./\\]}; BASEDIR="${BASEDIR%$CR}"
-    BASEDIR=${BASEDIR%[\\\\/]} ;
-    STDOUT=$(mktemp "$$-XXXXXX")
-    STDERR=$(mktemp "$$-XXXXXX")
-    trap 'rm -f "$STDOUT" "$STDERR"' EXIT
-    CMD='"$CC" -dumpmachine 1>"$STDOUT" 2>"$STDERR"'
-    DEBUG= evalcmd  '"$CC" -dumpmachine 1>"$STDOUT" 2>"$STDERR"' DUMPCMD
-    OUT=$(<"$STDOUT")
-    ERR=$(<"$STDERR")
-    OUT=${OUT%"$CR"}
-    ERR=${ERR%"$CR"}
-    trap '' EXIT;  rm -f "$STDOUT" "$STDERR"
-    [ "$DEBUG" = true ] && vdump OUT ERR
-    HOST=${OUT%[!0-9A-Za-z]}
-    HOST=${HOST%"$CR"}
-     [ -z "$HOST" ] && { echo "ERROR: could not determine host" 1>&2
-     vdump OUT ERR
-     return 1
-     }
-    MINGW=${BASEDIR##*/}
-    HOSTDIR=$BASEDIR/$HOST
-     PFX=${DIR%%-[0-9]*}
-    VER=${DIR#$PFX}
-    VER=${VER%%/*}
-    case "$VER" in
-      *-win32-*) VER=${VER//-win32-/-}
-      THREADS=win32 ;;
-      *-posix-*) VER=${VER//-posix-/-}
-      THREADS=posix ;;
-    esac
-    case "$VER" in
-      *-seh-*) VER=${VER//-seh-/-}
-      EXCEPTIONS=seh ;;
-      *-sjlj-*) VER=${VER//-sjlj-/-}
-      EXCEPTIONS=sjlj ;;
-      *-dwarf-*) VER=${VER//-dwarf-/-}
-      EXCEPTIONS=dwarf ;;
-    esac
-    VER=${VER#[!0-9]}
-    case "$VER" in
-      *-rt*) RTVER=${VER##*-rt}; RTVER=${RTVER%%-*} ; VER=${VER//rt$RTVER[!.0-9a-z]/}: RTVER=${RTVER#[!0-9a-z]}
-      RTVER=${RTVER#v} ;;
-    esac
-    case "$VER" in
-      *-snapshot*) SNAP=${VER##*-snapshot}; SNAP=${SNAP%%-*} ; VER=${VER//snapshot$SNAP[!.0-9a-z]/}: SNAP=${SNAP#[!0-9a-z]}
-      SNAP=${SNAP#v} ;;
-    esac
-     case "$VER" in
-      *-rev*) REV=${VER##*rev}; REV=${REV%%[-/]*} ; VER=${VER//rev$REV/}; REV=${REV#v} ; VER=${VER%-}
-      REV=${REV%[!0-9A-Za-z]} ;;
-    esac
-    if [ -n "$TOOL" ]; then
-    CMD=
-      for T in $TOOL; do
-      TVAR=${T//"+"/"x"}
-        case "$T" in
-          *make*)
-          TOOLEXE="mingw32-make" ;;
-        esac
-        case "$T" in
-          *"+"*)  O=${O//"$T"/"$TVAR"};  ;;
-        esac
-        evalcmd "TPATH=\$(ls -d {\"\$BASEDIR/bin\",\"\$BASEDIR/opt/bin\",\"\$HOSTDIR/bin\",\"\$BASEDIR\"/lib*/gcc/\$HOST/*}/\$T 2>/dev/null | head -n1)" TPATHCMD
-        TPATH=${TPATH%"$CR"}
-        TPATH=$($PATHCONV "$TPATH")
-         evalcmd "TOOL_${TVAR}=\"\$TPATH\"" TOOL_$TVAR
-      done
-    fi
-    INCLUDES="-I$($PATHCONV "${BASEDIR}/include") -I$($PATHCONV "${HOSTDIR}/include")"
-    DEFS="-DNDEBUG=1"
-    CPPFLAGS="$DEFS $INCLUDES"
-    CXXFLAGS="-g -O2 -Wall -fexceptions -mthreads $CPPFLAGS"
-    CFLAGS="-g -O2 -Wall -fexceptions -mthreads $CPPFLAGS"
-    LIBS="-L$($PATHCONV "${BASEDIR}/lib") -L$($PATHCONV "${HOSTDIR}/lib") -lpthread"
-    S=$'\n\t'
-    EQ="="
-    DQ="\""
-    [ "$DEBUG" = true ] && #echo -e  "${ARCH:+${S}ARCH${EQ}${DQ}$ARCH${DQ}}${BASEDIR:+${S}BASEDIR${EQ}${DQ}$BASEDIR${DQ}}${CC:+${S}CC${EQ}${DQ}$CC${DQ}}${CFLAGS:+${S}CFLAGS${EQ}${DQ}$CFLAGS${DQ}}${CMD:+${S}CMD${EQ}${DQ}$CMD${DQ}}${DEBUG:+${S}DEBUG${EQ}${DQ}$DEBUG${DQ}}${DIR:+${S}DIR${EQ}${DQ}$DIR${DQ}}${DQ:+${S}DQ${EQ}${DQ}$DQ${DQ}}${EQ:+${S}EQ${EQ}${DQ}$EQ${DQ}}${EXCEPTIONS:+${S}EXCEPTIONS${EQ}${DQ}$EXCEPTIONS${DQ}}${HOST:+${S}HOST${EQ}${DQ}$HOST${DQ}}${HOSTDIR:+${S}HOSTDIR${EQ}${DQ}$HOSTDIR${DQ}}${I:+${S}I${EQ}${DQ}$I${DQ}}${IFS:+${S}IFS${EQ}${DQ}$IFS${DQ}}${L:+${S}L${EQ}${DQ}$L${DQ}}${LIBS:+${S}LIBS${EQ}${DQ}$LIBS${DQ}}${MINGW:+${S}MINGW${EQ}${DQ}$MINGW${DQ}}${NAME:+${S}NAME${EQ}${DQ}$NAME${DQ}}${NL:+${S}NL${EQ}${DQ}$NL${DQ}}${O:+${S}O${EQ}${DQ}$O${DQ}}${PATHCONV:+${S}PATHCONV${EQ}${DQ}$PATHCONV${DQ}}${PATHTOOL:+${S}PATHTOOL${EQ}${DQ}$PATHTOOL${DQ}}${PFX:+${S}PFX${EQ}${DQ}$PFX${DQ}}${PROGRAMFILES:+${S}PROGRAMFILES${EQ}${DQ}$PROGRAMFILES${DQ}}${REV:+${S}REV${EQ}${DQ}$REV${DQ}}${ROOTS:+${S}ROOTS${EQ}${DQ}$ROOTS${DQ}}${RTVER:+${S}RTVER${EQ}${DQ}$RTVER${DQ}}${SNAP:+${S}SNAP${EQ}${DQ}$SNAP${DQ}}${T:+${S}T${EQ}${DQ}$T${DQ}}${TARGET:+${S}TARGET${EQ}${DQ}$TARGET${DQ}}${THREADS:+${S}THREADS${EQ}${DQ}$THREADS${DQ}}${TOOL:+${S}TOOL${EQ}${DQ}$TOOL${DQ}}${TOOLEXE:+${S}TOOLEXE${EQ}${DQ}$TOOLEXE${DQ}}${TPATH:+${S}TPATH${EQ}${DQ}$TPATH${DQ}}${V:+${S}V${EQ}${DQ}$V${DQ}}${VARS:+${S}VARS${EQ}${DQ}$VARS${DQ}}${VER:+${S}VER${EQ}${DQ}$VER${DQ}}" 1>&2
-    vdump " " ROOTS  O BASEDIR HOSTDIR HOST VER $O " "
-    echo 1>&2
-    NAME="MinGW ${VER}${ARCH:+ $ARCH}"
-    for V in $O; do
-    DEBUG=false  evalcmd "echo \"\${${V:-NAME}}\"" OUTVAR
-    done
-  done
-  )
 }
 
 list-nolastitem()
@@ -4586,6 +4333,10 @@ list-rpm() {
   done)
 }
 
+list() {
+   echo "$*"
+}
+
 list-slackpkgs()
 {
     ( [ -z "$*" ] && set -- .;
@@ -4691,32 +4442,6 @@ list-visual-studios() {
   done
 
   )
-}
-
-list() {
-   echo "$*"
-}
-
-list_lib_symbols()
-{
- (unset OPTS
-  while :; do
-    case "$1" in
-        -*) OPTS="${OPTS:+$OPTS
-}$1" ;;
-        *) break ;;
-    esac
-  done
-  CMD='case "$LIB" in
- *.a) ${NM-nm} -A $OPTS "$LIB" ;;
- *.so*) ${OBJDUMP-objdump} -T $OPTS "$LIB" ;;
- esac | addprefix "$LIB: "'
-  if [ $# -gt 0 ]; then
-    CMD="for LIB; do $CMD; done"
-  else
-    CMD="while read -r LIB; do $CMD; done"
-  fi
-  eval "$CMD")
 }
 
 locate-filename()
@@ -4920,124 +4645,6 @@ make-browser-shortcuts ()
 
 [ "$(basename "${0#-}")" = "make-browser-shortcuts.sh" ] && make-browser-shortcuts 2>/dev/null
 
-make-cfg-sh() { 
- (for ARG in "${@:-./configure}"; do
-    HELP=$("$ARG" --help=recursive ); ( echo "$HELP" | ${GREP-grep} -q '^\s*--.*dir' ) || HELP=$( ("$ARG" --help ; echo "$HELP") |sort -t- -k2 -n -u ); ( echo "$HELP" | ${GREP-grep
--a
---line-buffered
---color=auto} -q '^\s*--' ) || HELP=$("$ARG" --help ); { 
-      unset O; while read -r LINE; do
-          case "$LINE" in 
-              *--enable-[[:upper:]]* | *--with-[[:upper:]]* | *--without-[[:upper:]]* | *--disable-[[:upper:]]*)
-                  continue
-              ;;
-              *\(*--*)
-                  continue
-              ;;
-              *--enable* | *--disable* | *--with* | *--*dir*=*)
-                  LINE=${LINE#*--}
-              ;;
-              *)
-                  continue
-              ;;
-          esac
-          LINE=${LINE%%" "*}; LINE=${LINE%%$'\t'*}; LINE=${LINE%%[\',]*}; BRACKET=false
-          case "$LINE" in 
-              *\[*\]*)
-                  LINE=${LINE/"["/}; LINE=${LINE/"]"/}; BRACKET=TRUE
-              ;;
-          esac
-          case "$LINE" in 
-              *=*)
-                  OPT=${LINE%%=*}; VALUE=${LINE#*=}
-              ;;
-              *)
-                  OPT="$LINE"
-              ;;
-          esac
-          case "$LINE" in 
-              *\[* | *\]* | [0-9]*) continue
-
-              ;;
-          esac
-          VAR=$(tr [[:upper:]] [[:lower:]] <<<"${OPT//"-"/"_"}"); WHAT= DEFAULT=
-          case "$OPT" in 
-              with* | without*)
-                  WHAT=${VAR%%[-_]*}; VAR=${VAR#*_}
-              ;;
-              enable* | disable*)
-                  WHAT=${VAR%%[-_]*}; #VAR=${VAR#*_}; VALUE=
-          case "$WHAT" in 
-                      enable)
-                          DEFAULT=""
-                      ;;
-                      disable)
-                          DEFAULT="true"
-                      ;;
-                  esac
-              ;;
-              *dir*)
-                  WHAT=dir; VALUE=; ;;
-              prefix)
-                  WHAT=; VALUE=
-              ;;
-          esac
-          VAR=${VAR%" "}
-          case "$VAR" in 
-            *able-[0-9]*) continue ;;
-              build | target)
-                  SUBST=\"\${$VAR:-\$host}\"
-              ;;
-              includedir | libdir | libexecdir | bindir | sbindir)
-                  VALUE=\$prefix/${VAR%dir}; SUBST=\"\${$VAR:-$VALUE}\"
-              ;;
-              sysconfdir)
-                  VALUE=\$prefix/etc; SUBST=\"\${$VAR:-$VALUE}\"
-              ;;
-              localstatedir)
-                  VALUE=\$prefix/var; SUBST=\"\${$VAR:-$VALUE}\"
-              ;;
-              infodir | mandir | docdir | localedir)
-                  VALUE=\$prefix/share/${VAR%dir}; SUBST=\"\${$VAR:-$VALUE}\"
-              ;;
-              *dir)
-                  continue
-              ;;
-              *)
-                  SUBST=\"\${$VAR}\"
-              ;;
-          esac
-          case "$DEFAULT" in 
-              "")
-
-              ;;
-              *)
-                  pushv-unique V ": \${$VAR=\"$DEFAULT\"}"
-              ;;
-          esac
-          case "$WHAT" in 
-              *able| with | "")
-                case "$WHAT"  in
-                  *able) unset SUBST 
-                  #[ "$WHAT" = enable ] && unset WHAT 
-                  ;;
-                esac
-
-                  [ "$WHAT" = enable ] &&  VAR=${VAR#*[-_]}
-                  pushv-unique O "  ${VAR:+\${$VAR:+--${WHAT:+$WHAT-}${OPT#*-}${SUBST:+=$SUBST}}} \\"
-              ;;
-              *)
-                  pushv-unique O "  --$OPT${VALUE:+=$SUBST} \\"
-              ;;
-          esac
-      done; echo "$V
-
-$ARG \\
-$O
-"'  "$@"'
-      } <<< "$HELP"; done )
-}
-
 make-playlists() {
   VIDEOS=; DATABASE=$(ls -d -- "$(cygpath -am "${USERPROFILE}")"/AppData/*/Locate32/*.dbs | \
   filter-filesize \
@@ -5134,30 +4741,6 @@ map()
     unset -v from to
 }
 
-match-devices()
-{
-    ( EXPR="$*";
-    foreach-partition 'case $DEV:$TYPE:$UUID:$LABEL in
-$EXPR:*:*:* | *:$EXPR:*:* | *:*:$EXPR:* | *:*:*:$EXPR) echo "$DEV: TYPE=\"$TYPE\" UUID=\"$UUID\" LABEL=\"$LABEL\"" ;; esac' )
-}
-
-match-mounted()
-{
-    ( EXPR="$*";
-    foreach-mount 'case $DEV:$MNT:$TYPE:$OPTS in
-$EXPR:*:*:* | *:$EXPR:*:* | *:*:$EXPR:* | *:*:*:$EXPR) echo "$DEV $MNT $TYPE $OPTS $A $B" ;; esac' )
-}
-
-match()
-{
- (EXPR="$1"; shift
-  CMD='case $LINE in
-  $EXPR) echo "$LINE" ;;
-esac'
-  [ $# -gt 0 ] && CMD="for LINE; do $CMD; done" || CMD="while read -r LINE; do $CMD; done"
-  eval "$CMD")
-}
-
 matchall()
 {
     ( STR="$1";
@@ -5195,6 +4778,30 @@ matchany()
     exit 1 )
 }
 
+match-devices()
+{
+    ( EXPR="$*";
+    foreach-partition 'case $DEV:$TYPE:$UUID:$LABEL in
+$EXPR:*:*:* | *:$EXPR:*:* | *:*:$EXPR:* | *:*:*:$EXPR) echo "$DEV: TYPE=\"$TYPE\" UUID=\"$UUID\" LABEL=\"$LABEL\"" ;; esac' )
+}
+
+match-mounted()
+{
+    ( EXPR="$*";
+    foreach-mount 'case $DEV:$MNT:$TYPE:$OPTS in
+$EXPR:*:*:* | *:$EXPR:*:* | *:*:$EXPR:* | *:*:*:$EXPR) echo "$DEV $MNT $TYPE $OPTS $A $B" ;; esac' )
+}
+
+match()
+{
+ (EXPR="$1"; shift
+  CMD='case $LINE in
+  $EXPR) echo "$LINE" ;;
+esac'
+  [ $# -gt 0 ] && CMD="for LINE; do $CMD; done" || CMD="while read -r LINE; do $CMD; done"
+  eval "$CMD")
+}
+
 max-length() {
   (max=$1
   shift
@@ -5220,16 +4827,6 @@ mime()
     echo ${mime%%[,. ]*}
 }
 
-min()
-{
-    ( i="$1";
-    while [ $# -gt 1 ]; do
-        shift;
-        [ "$1" -lt "$i" ] && i="$1";
-    done;
-    echo "$i" )
-}
-
 minfo()
 {
     #timeout ${TIMEOUT:-10} \
@@ -5239,57 +4836,14 @@ minfo()
     eval "$CMD")  | ${SED-sed} '#s|\s\+:\s\+|: | ; s|\r||g; s|\s\+:\([^:]*\)$|:\1| ; s| pixels$|| ; s|: *\([0-9]\+\) \([0-9]\+\)|: \1\2|g '
 }
 
-#!/bin/bash
- 
-#MYNAME=`basename "$0" .sh`
-mk-list-index() {
- 
-: ${TEMP="c:/Temp"}
-
-volname() { 
- ([ $# -gt 1 ] && ECHO='echo "$drive $NAME"' || ECHO='echo "$NAME"'
-  for ARG in "$@"; do
-      drive="$ARG"
-      case "$drive" in
-        ?) drive="$drive:/" ;;
-        ?:) drive="$drive/" ;;
-        *) drive=$(cygpath -m "$drive") ;;
-      esac  
-      drive=$(cygpath -m "$drive")
-      NAME=$(cmd /c "vol ${drive%%/*}" | sed -n '/Volume in drive/ s,.* is ,,p')
-      eval "$ECHO"
-  done)
-}
-
-[ -n "$LIST_R64" ] && LIST_R64=$(cygpath -w "$LIST_R64")
-
-{ 
-  echo "@echo off
-"
-  if [ $# -le 0 ]; then
-    if [ "$(uname -o)" = Cygwin ]; then
-      set -- /cygdrive/?
-    fi
-    set -- $(volname  $(df -l "$@" | sed 1d |sort -nk3 |awk '{ print $6 }' ) |grep -viE '(ubuntu|fedora|UDF Volume|opensuse|VS201[0-9]|ext[234]|arch)'|sed 's,/.*,,')
-  fi
-  for D; do 
-    P=$(cygpath "$D\\")
-
-    N=$(volname "$P")
-    W=${D//"/"/"\\"}
-    W=${W##\\}
-    echo "echo Indexing $D ($N)
-${D%%/*}
-cd \\${W#?:}
-${LIST_R64:-list-r64} >files.tmp
-del /f files.list
-move files.tmp files.list
-"
-  done 
-} |
-unix2dos |
- (set -x; tee "E:/Temp/list-index.cmd" >/dev/null)
-
+min()
+{
+    ( i="$1";
+    while [ $# -gt 1 ]; do
+        shift;
+        [ "$1" -lt "$i" ] && i="$1";
+    done;
+    echo "$i" )
 }
 
 mkbuilddir() {
@@ -5438,6 +4992,59 @@ mkchdir() {
   cd "$1"
 }
 
+#!/bin/bash
+ 
+#MYNAME=`basename "$0" .sh`
+mk-list-index() {
+ 
+: ${TEMP="c:/Temp"}
+
+volname() { 
+ ([ $# -gt 1 ] && ECHO='echo "$drive $NAME"' || ECHO='echo "$NAME"'
+  for ARG in "$@"; do
+      drive="$ARG"
+      case "$drive" in
+        ?) drive="$drive:/" ;;
+        ?:) drive="$drive/" ;;
+        *) drive=$(cygpath -m "$drive") ;;
+      esac  
+      drive=$(cygpath -m "$drive")
+      NAME=$(cmd /c "vol ${drive%%/*}" | sed -n '/Volume in drive/ s,.* is ,,p')
+      eval "$ECHO"
+  done)
+}
+
+[ -n "$LIST_R64" ] && LIST_R64=$(cygpath -w "$LIST_R64")
+
+{ 
+  echo "@echo off
+"
+  if [ $# -le 0 ]; then
+    if [ "$(uname -o)" = Cygwin ]; then
+      set -- /cygdrive/?
+    fi
+    set -- $(volname  $(df -l "$@" | sed 1d |sort -nk3 |awk '{ print $6 }' ) |grep -viE '(ubuntu|fedora|UDF Volume|opensuse|VS201[0-9]|ext[234]|arch)'|sed 's,/.*,,')
+  fi
+  for D; do 
+    P=$(cygpath "$D\\")
+
+    N=$(volname "$P")
+    W=${D//"/"/"\\"}
+    W=${W##\\}
+    echo "echo Indexing $D ($N)
+${D%%/*}
+cd \\${W#?:}
+${LIST_R64:-list-r64} >files.tmp
+del /f files.list
+move files.tmp files.list
+"
+  done 
+} |
+unix2dos |
+ (set -x; tee "E:/Temp/list-index.cmd" >/dev/null)
+
+}
+
 mkuuid() {
    printf '%04x%04x-%04x-%04x-%04x-%04x%04x%04x\n' "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM" "$RANDOM"
 }
@@ -5548,6 +5155,20 @@ IFS=" "; \
     exec_cmd mount /dev/loop$I "${MNT}"; done; }
 }
 
+mounted-devices() {
+  (IFS=" "
+  unset PREV
+  while read -r DEV MNT FSTYPE OPTS A B; do
+    case "$DEV" in
+      rootfs | /dev/root) DEV=`get-rootfs` ;;
+      /*) ;;
+      *) continue	;;
+    esac
+    [ "$DEV" != "$PREV" ] && echo "$DEV"
+    PREV="$DEV"
+  done) </proc/mounts
+}
+
 mount-matching() {
  (: ${MNTDIR="/mnt"};
   [ "$UID" != 0 ] && SUDO=sudo
@@ -5565,38 +5186,6 @@ mount-matching() {
         fi;
     done
   } )
-}
-
-mount-remaining()
-{
-    ( MNT="${1:-/mnt}";
-    [ "$UID" != 0 ] && SUDO=sudo
-    for DEV in $(not-mounted-disks); do
-        LABEL=` disk-label "$DEV"`
-        TYPE=` blkvars "$DEV" TYPE`
-        case "$TYPE" in
-          swap) continue ;;
-        esac
-        MNTDIR="$MNT/${LABEL:-${DEV##*/}}"
-        $SUDO mkdir -p "$MNTDIR";
-        echo "Mounting $DEV to $MNTDIR ..." 1>&2
-        $SUDO mount "$DEV" "$MNTDIR" ${MNTOPTS:+-o
-"$MNTOPTS"};
-    done )
-}
-
-mounted-devices() {
-  (IFS=" "
-  unset PREV
-  while read -r DEV MNT FSTYPE OPTS A B; do
-    case "$DEV" in
-      rootfs | /dev/root) DEV=`get-rootfs` ;;
-      /*) ;;
-      *) continue	;;
-    esac
-    [ "$DEV" != "$PREV" ] && echo "$DEV"
-    PREV="$DEV"
-  done) </proc/mounts
 }
 
 mountpoint-by-label() {
@@ -5673,6 +5262,24 @@ mountpoints()
     eval "$CMD" )
 }
 
+mount-remaining()
+{
+    ( MNT="${1:-/mnt}";
+    [ "$UID" != 0 ] && SUDO=sudo
+    for DEV in $(not-mounted-disks); do
+        LABEL=` disk-label "$DEV"`
+        TYPE=` blkvars "$DEV" TYPE`
+        case "$TYPE" in
+          swap) continue ;;
+        esac
+        MNTDIR="$MNT/${LABEL:-${DEV##*/}}"
+        $SUDO mkdir -p "$MNTDIR";
+        echo "Mounting $DEV to $MNTDIR ..." 1>&2
+        $SUDO mount "$DEV" "$MNTDIR" ${MNTOPTS:+-o
+"$MNTOPTS"};
+    done )
+}
+
 msgbegin()
 {
     echo -n "${me:+$me: }$@" 1>&2
@@ -5720,6 +5327,43 @@ msleep()
         msec="0$msec";
     done;
     sleep $((sec)).$msec
+}
+
+_msyspath()
+{
+ (add_to_script() { while [ "$1" ]; do SCRIPT="${SCRIPT:+$SCRIPT ;; }$1"; shift; done; }
+
+  case $MODE in
+    win*|mix*) #add_to_script "s|^${SYSDRIVE}[\\\\/]\(.\)[\\\\/]|\1:/|" "s|^${SYSDRIVE}[\\\\/]\([A-Za-z0-9]\)\([\\\\/]\)|\\1:\\2|" ;;
+      add_to_script "s|^${SYSDRIVE}[\\\\/]\\([^\\\\/]\\)\\([\\\\/]\\)\\([^\\\\/]\\)\\?|\\1:\\2\\3|" "s|^${SYSDRIVE}[\\\\/]\\([^\\\\/]\\)\$|\\1:/|" ;;
+    *) add_to_script "s|^\([A-Za-z0-9]\):|${SYSDRIVE}/\\1|" ;;
+  esac
+  case $MODE in
+    win*|mix*)
+      for MOUNT in $(mount | ${SED-sed} -n 's|\\|\\\\|g ;; s,\(.\):\\\(.\+\) on \(.*\) type .*,\1:\\\2|\3,p'); do
+        DEV=${MOUNT%'|'*}
+        MNT=${MOUNT##*'|'}
+        test "$MNT" = / && DEV="$DEV\\\\"
+
+        add_to_script "/^.:/! s|^${MNT}|${DEV}|"
+       done
+
+       #ROOT=$(mount | ${SED-sed} -n 's,\\,\\\\,g ;; s|\s\+on\s\+/\s\+.*||p')
+      #add_to_script "/^.:/!  s|^|$ROOT|"
+    ;;
+  esac
+  case "$MODE" in
+    win32) add_to_script "s|/|\\\\|g" ;;
+    *) add_to_script "s|\\\\|/|g" ;;
+  esac
+  case "$MODE" in
+    msys*) add_to_script "s|^${SYSDRIVE}/A/|${SYSDRIVE}/a/|" "s|^${SYSDRIVE}/B/|${SYSDRIVE}/b/|" "s|^${SYSDRIVE}/C/|${SYSDRIVE}/c/|" "s|^${SYSDRIVE}/D/|${SYSDRIVE}/d/|" "s|^${SYSDRIVE}/E/|${SYSDRIVE}/e/|" "s|^${SYSDRIVE}/F/|${SYSDRIVE}/f/|" "s|^${SYSDRIVE}/G/|${SYSDRIVE}/g/|" "s|^${SYSDRIVE}/H/|${SYSDRIVE}/h/|" "s|^${SYSDRIVE}/I/|${SYSDRIVE}/i/|" "s|^${SYSDRIVE}/J/|${SYSDRIVE}/j/|" "s|^${SYSDRIVE}/K/|${SYSDRIVE}/k/|" "s|^${SYSDRIVE}/L/|${SYSDRIVE}/l/|" "s|^${SYSDRIVE}/M/|${SYSDRIVE}/m/|" "s|^${SYSDRIVE}/N/|${SYSDRIVE}/n/|" "s|^${SYSDRIVE}/O/|${SYSDRIVE}/o/|" "s|^${SYSDRIVE}/P/|${SYSDRIVE}/p/|" "s|^${SYSDRIVE}/Q/|${SYSDRIVE}/q/|" "s|^${SYSDRIVE}/R/|${SYSDRIVE}/r/|" "s|^${SYSDRIVE}/S/|${SYSDRIVE}/s/|" "s|^${SYSDRIVE}/T/|${SYSDRIVE}/t/|" "s|^${SYSDRIVE}/U/|${SYSDRIVE}/u/|" "s|^${SYSDRIVE}/V/|${SYSDRIVE}/v/|" "s|^${SYSDRIVE}/W/|${SYSDRIVE}/w/|" "s|^${SYSDRIVE}/X/|${SYSDRIVE}/x/|" "s|^${SYSDRIVE}/Y/|${SYSDRIVE}/y/|" "s|^${SYSDRIVE}/Z/|${SYSDRIVE}/z/|"
+    ;;
+    win*)  add_to_script "s|^a:|A:|" "s|^b:|B:|" "s|^c:|C:|" "s|^d:|D:|" "s|^e:|E:|" "s|^f:|F:|" "s|^g:|G:|" "s|^h:|H:|" "s|^i:|I:|" "s|^j:|J:|" "s|^k:|K:|" "s|^l:|L:|" "s|^m:|M:|" "s|^n:|N:|" "s|^o:|O:|" "s|^p:|P:|" "s|^q:|Q:|" "s|^r:|R:|" "s|^s:|S:|" "s|^t:|T:|" "s|^u:|U:|" "s|^v:|V:|" "s|^w:|W:|" "s|^x:|X:|" "s|^y:|Y:|" "s|^z:|Z:|" ;;
+  esac
+  #echo "SCRIPT=$SCRIPT" 1>&2
+ (${SED-sed} "$SCRIPT" "$@")
+ )
 }
 
 msyspath()
@@ -5833,6 +5477,11 @@ neighbours()
     done
 }
 
+notice()
+{
+    msg "NOTICE: $@"
+}
+
 not-mounted-disks()
 {
     ( IFS="
@@ -5841,11 +5490,6 @@ not-mounted-disks()
     do
         is-mounted "$DISK" || echo "$DISK";
     done )
-}
-
-notice()
-{
-    msg "NOTICE: $@"
 }
 
 ntfs-get-uuid()
@@ -6193,38 +5837,6 @@ pathmunge() {
 
 pathremove() { old_IFS="$IFS"; IFS=":"; RET=1; unset NEWPATH; for DIR in $PATH; do for ARG in "$@"; do case "$DIR" in $ARG) RET=0; continue 2 ;; esac; done; NEWPATH="${NEWPATH+$NEWPATH:}$DIR"; done; PATH="$NEWPATH"; IFS="$old_IFS"; unset NEWPATH old_IFS; return $RET; }
 
-type pathtool >/dev/null 2>/dev/null || pathtool() {
- (EXPR= F=
-  while :; do
-    case "$1" in
-      -w | -m | -u) F="$1"; shift ;;
-      *) break ;
-    esac
-  done
-  [ $# -gt 0 ] && exec <<<"$*"
-
-  case "$F" in
-    -w | -m) ROOTS=$(mount | ${SED-sed} -n '\|/cygdrive|! s,^\([^ ]*\) on \(.*\) type.*,\\|^.:|! { \\|^/cygdrive|! { s|^\2|\1| } };,p') ;;
-    *) ROOTS=$( mount  | ${SED-sed} -n '\|/cygdrive|! s,^\([^ ]*\) on \(.*\) type.*,\1\n\2,p' | ${SED-sed} '/^.:/ { s|/|\[\\\\/\]|g; N; s,\n,|, ; s,.*,s|^&|; , }') ;;
-  esac
-
-  EXPR="${EXPR:+$EXPR ;; }$ROOTS"
-
-  case "$F" in
-	-w | -m) EXPR="${EXPR:+$EXPR ;; }s|/cygdrive/\(.\)/\(.*\)|\1:/\2|" ;;
-	*) EXPR="${EXPR:+$EXPR ;; }s|^\(.\):|/cygdrive/\1|" ;;
-  esac
-
-
-  case "$F" in
-	-m | -u) EXPR="${EXPR:+$EXPR ;; }s|\\\\|/|g" ;;
-	-w) EXPR="${EXPR:+$EXPR ;; }s|/|\\\\|g" ;;
-  esac
-
-  [ "$DEBUG" = true ] && echo "+ ${SED-sed} '$EXPR'"
-  ${SED-sed} "$EXPR")
-}
-
 pdf-info() { 
  (. require.sh
   require info
@@ -6280,6 +5892,15 @@ pid-of() {
   done | ${SED-sed} -n 's/^\([0-9]\+\)\r\?$/\1/p')
 }
 
+pkginst()
+{
+    ( PKGS=`pkgsearch "$@"`;
+    set -- ${PKGS%%" "*};
+    if [ $# -gt 0 ]; then
+        sudo yum -y install "$@";
+    fi )
+}
+
 pkg-joinlines() {
 sed '\|^[^\s]| { N; N; s,\n, ,g ; s,^\([^\s/]*\)/\([^\s]\+\),\1, }' | sed 's,/[^ \t]*\s, , ; /^\s/d'
 }
@@ -6301,15 +5922,6 @@ pkg-search() {
   done | (IFS=" $IFS"; while read -r NAME VER ARCH _ REST; do
     printf "%-40s %-8s  %-7s  %pkg-search\n" "$NAME" "$VER" "$ARCH" "$REST"
   done)
-}
-
-pkginst()
-{
-    ( PKGS=`pkgsearch "$@"`;
-    set -- ${PKGS%%" "*};
-    if [ $# -gt 0 ]; then
-        sudo yum -y install "$@";
-    fi )
 }
 
 pkgsearch()
@@ -6379,6 +5991,10 @@ prof()
     esac
 }
 
+pushv() {
+    eval "shift;$1=\"\${$1+\"\$$1\${IFS%\"\${IFS#?}\"}\"}\$*\""
+}
+
 pushv-unique() {
   local __VAR=$1 __ARG IFS=${IFS%${IFS#?}}
   shift
@@ -6387,25 +6003,9 @@ pushv-unique() {
   done
 }
 
-pushv() {
-    eval "shift;$1=\"\${$1+\"\$$1\${IFS%\"\${IFS#?}\"}\"}\$*\""
-}
-
 quiet()
 {
     "$@" 2> /dev/null
-}
-
-rand-mac-addr() {
- hexdump -C /dev/urandom|cut-hexnum |cut -d' ' -f1,2,3,4,5,6|sed 's, ,:,g'|head -n1
-}
-
-rand()
-{
-    local rot=$(( ${random_seed:-0xdeadbeef} & 0x1f ));
-    local xor=`expr ${random_seed:-0xdeadbeef} \* (${random_seed:-0xdeadbeef} "<<" $rot)`;
-    random_seed=$(( ( $(bitrotate "${random_seed:-0xdeadbeef}" "$rot") ^ $xor) & 0xffffffff ));
-    expr "$random_seed" % ${1:-4294967296}
 }
 
 randhex()
@@ -6414,6 +6014,10 @@ randhex()
     do
         printf "${2:-0x}%02x\n" $((RANDOM % 256 ));
     done
+}
+
+rand-mac-addr() {
+ hexdump -C /dev/urandom|cut-hexnum |cut -d' ' -f1,2,3,4,5,6|sed 's, ,:,g'|head -n1
 }
 
 random-acquire()
@@ -6425,6 +6029,14 @@ random-acquire()
         random_seed=$(( ($(bitrotate $(( ${random_seed:-0xdeadbeef} )) $rot) ^ $xor) & 0xffffffff ));
     done;
     echo "seed: ${random_seed:-0xdeadbeef}"
+}
+
+rand()
+{
+    local rot=$(( ${random_seed:-0xdeadbeef} & 0x1f ));
+    local xor=`expr ${random_seed:-0xdeadbeef} \* (${random_seed:-0xdeadbeef} "<<" $rot)`;
+    random_seed=$(( ( $(bitrotate "${random_seed:-0xdeadbeef}" "$rot") ^ $xor) & 0xffffffff ));
+    expr "$random_seed" % ${1:-4294967296}
 }
 
 rangearg()
@@ -6646,22 +6258,6 @@ rgb()
             echo $(($r)) $(($g)) $(($b)) ${a:+$(($a))}
         ;;
     esac )
-}
-
-rm-arch()
-{
-    ( IFS="
-";
-    [ $# -gt 0 ] && exec <<< "$*";
-    ${SED-sed} 's,\.[^\.]*$,,' )
-}
-
-rm-ver()
-{
-    ( IFS="
-";
-    [ $# -gt 0 ] && exec <<< "$*";
-    ${SED-sed} 's,-[^-]*$,,' )
 }
 
 rmv()
@@ -6949,16 +6545,6 @@ some()
   return 1"
 }
 
-split()
-{
-    local _a__ _s__="$1";
-    for _a__ in $_s__;
-    do
-        shift;
-        eval "$1='`echo "$_a__" | ${SED-sed} "s,','\\\\'',g"`'";
-    done
-}
-
 splitrev () {
    (IFS=${1-" "};
     S=${IFS%"${IFS#?}"};
@@ -6972,6 +6558,16 @@ splitrev () {
         done
         echo "$OUT"
     done)
+}
+
+split()
+{
+    local _a__ _s__="$1";
+    for _a__ in $_s__;
+    do
+        shift;
+        eval "$1='`echo "$_a__" | ${SED-sed} "s,','\\\\'',g"`'";
+    done
 }
 
 srate()
@@ -7026,20 +6622,6 @@ submatch()
         exp="${exp#$src}";
         eval ${dst:=$result}='${'${src:=$result}$exp'}';
     done
-}
-
- subst-build-cmd() {
-  : ${vs=2013} ${vc=12}
-
-	s() {
-	  ${SED-sed} 's,20[01][0-9],'$vs',g ;; s, [8-9] , '$vc' ,g  ;; s, 1[0124] , '$vc' ,g' "$@"
-	}
-	for x in ${@:-build/vs2008-*/build.cmd}; do
-		y=$(s <<<"$x")
-		mkdir -p "$(dirname "$y")"
-		s < "$x" >"$y"
-		echo "$y"
-	done
 }
 
 subst-script()
@@ -7181,20 +6763,6 @@ id3get "$1" 'TIT[0-9]'
 
 }
 
-to-expr() { echo "${*//[!-a-zA-Z0-9_=%:\/ <>\']/.}"; }
-
-to-sed-expr()
-{
- ([ $# -gt 0 ] && exec <<<"$*"
-  ${SED-sed} 's|[.*\\]|\\&|g ;; s|\[|\\[|g ;; s|\]|\\]|g')
-}
-
-to-sed-expr()
-{
- ([ $# -gt 0 ] && exec <<<"$*"
-  ${SED-sed} 's|[.*\\]|\\&|g ;; s|\[|\\[|g ;; s|\]|\\]|g')
-}
-
 triplet-to-arch() {
   (for TRIPLET; do OS=; BITS=; TRIPLET=${TRIPLET##*/}; (case "${TRIPLET}" in
     *x86?64*|*x64*|*amd64*) BITS=64 ;;
@@ -7252,6 +6820,19 @@ unmount-all()
     done
 }
 
+unpackable()
+{
+    case $(mime $1) in
+        'application/x-tar')
+            return 0
+        ;;
+        'application/x-zip')
+            return 0
+        ;;
+    esac;
+    return 1
+}
+
 unpack-deb()
 {
     ( for ARG in "$@";
@@ -7277,19 +6858,6 @@ unpack()
         ;;
         application/x-zip)
             unzip -L -qq -o ${2+-d "$2"} "$1" && return 0
-        ;;
-    esac;
-    return 1
-}
-
-unpackable()
-{
-    case $(mime $1) in
-        'application/x-tar')
-            return 0
-        ;;
-        'application/x-zip')
-            return 0
         ;;
     esac;
     return 1
@@ -7448,20 +7016,6 @@ vcodec()
     done )
 }
 
-verbose() {
-   (M="$*" A=`eval "echo \"\${$#}\""` IFS="
-";
-    if [ "$#" = 1 ]; then
-        A=1;
-    fi;
-    if ! [ "$A" -ge 0 ]; then
-        A=0;
-    fi 2> /dev/null > /dev/null;
-    if [ $(( ${VERBOSE:-0} )) -ge "$A" ]; then
-        M "${M%?$A}";
-    fi)
-}
-
 verbosecmd() {
   CMD='"$@"'
   while :; do
@@ -7474,6 +7028,20 @@ verbosecmd() {
   done
   echo "+ $@" 1>&2
   eval "$CMD; return \$?"
+}
+
+verbose() {
+   (M="$*" A=`eval "echo \"\${$#}\""` IFS="
+";
+    if [ "$#" = 1 ]; then
+        A=1;
+    fi;
+    if ! [ "$A" -ge 0 ]; then
+        A=0;
+    fi 2> /dev/null > /dev/null;
+    if [ $(( ${VERBOSE:-0} )) -ge "$A" ]; then
+        M "${M%?$A}";
+    fi)
 }
 
 video-height()
@@ -7588,6 +7156,11 @@ warn()
     msg "WARNING: $@"
 }
 
+window-id() {
+ (xwininfo "$@" |sed '/Window id:/ s|.* id: \([^ ]*\) .*|\1|p' -n)
+}
+ 
+
 win-get-environment() {
   (unset S VAR KEY GLOBAL
   while :; do case "$1" in
@@ -7635,11 +7208,6 @@ win-set-environment()
   done 
     )
 }
-
-window-id() {
- (xwininfo "$@" |sed '/Window id:/ s|.* id: \([^ ]*\) .*|\1|p' -n)
-}
- 
 
 writefile() {
  (while :; do
@@ -7850,90 +7418,4 @@ yum-rpm-list-all-pkgs()
   ${GREP-grep} -v -E "$rpm_expr\$" <pkgs.list >available.list
 
   (set -x; wc -l {yum,rpm,pkgs,available}.list)
-}
-
-_cygpath()
-{
-    ( FMT="cygwin";
-    IFS="
-";
-    while :; do
-        case "$1" in
-            -w)
-                FMT="windows";
-                shift
-            ;;
-            -m)
-                FMT="mixed";
-                shift
-            ;;
-            *)
-                break
-            ;;
-        esac;
-    done;
-    unset CMD PRNT EXPR;
-    case "$FMT" in
-        mixed | windows)
-            vappend EXPR 's,^/cygdrive/\(.\)\(.*\),\1:\2,'
-        ;;
-        cygwin)
-            vappend EXPR 's,^\(.\):\(.*\),/cygdrive/\1\2,'
-        ;;
-    esac;
-    case "$FMT" in
-        mixed | cygwin)
-            vappend EXPR 's,\\,/,g'
-        ;;
-        windows)
-            vappend EXPR 's,/,\\,g'
-        ;;
-    esac;
-    FLTR="${SED-sed} -e \"\${EXPR}\"";
-    if [ $# -le 0 ]; then
-        PRNT="";
-    else
-        PRNT="echo \"\$*\"";
-    fi;
-    CMD="$PRNT";
-    [ "$FLTR" ] && CMD="${CMD:+$CMD|}$FLTR";
-    echo "! $CMD" 1>&2;
-    eval "$CMD" )
-}
-
-_msyspath()
-{
- (add_to_script() { while [ "$1" ]; do SCRIPT="${SCRIPT:+$SCRIPT ;; }$1"; shift; done; }
-
-  case $MODE in
-    win*|mix*) #add_to_script "s|^${SYSDRIVE}[\\\\/]\(.\)[\\\\/]|\1:/|" "s|^${SYSDRIVE}[\\\\/]\([A-Za-z0-9]\)\([\\\\/]\)|\\1:\\2|" ;;
-      add_to_script "s|^${SYSDRIVE}[\\\\/]\\([^\\\\/]\\)\\([\\\\/]\\)\\([^\\\\/]\\)\\?|\\1:\\2\\3|" "s|^${SYSDRIVE}[\\\\/]\\([^\\\\/]\\)\$|\\1:/|" ;;
-    *) add_to_script "s|^\([A-Za-z0-9]\):|${SYSDRIVE}/\\1|" ;;
-  esac
-  case $MODE in
-    win*|mix*)
-      for MOUNT in $(mount | ${SED-sed} -n 's|\\|\\\\|g ;; s,\(.\):\\\(.\+\) on \(.*\) type .*,\1:\\\2|\3,p'); do
-        DEV=${MOUNT%'|'*}
-        MNT=${MOUNT##*'|'}
-        test "$MNT" = / && DEV="$DEV\\\\"
-
-        add_to_script "/^.:/! s|^${MNT}|${DEV}|"
-       done
-
-       #ROOT=$(mount | ${SED-sed} -n 's,\\,\\\\,g ;; s|\s\+on\s\+/\s\+.*||p')
-      #add_to_script "/^.:/!  s|^|$ROOT|"
-    ;;
-  esac
-  case "$MODE" in
-    win32) add_to_script "s|/|\\\\|g" ;;
-    *) add_to_script "s|\\\\|/|g" ;;
-  esac
-  case "$MODE" in
-    msys*) add_to_script "s|^${SYSDRIVE}/A/|${SYSDRIVE}/a/|" "s|^${SYSDRIVE}/B/|${SYSDRIVE}/b/|" "s|^${SYSDRIVE}/C/|${SYSDRIVE}/c/|" "s|^${SYSDRIVE}/D/|${SYSDRIVE}/d/|" "s|^${SYSDRIVE}/E/|${SYSDRIVE}/e/|" "s|^${SYSDRIVE}/F/|${SYSDRIVE}/f/|" "s|^${SYSDRIVE}/G/|${SYSDRIVE}/g/|" "s|^${SYSDRIVE}/H/|${SYSDRIVE}/h/|" "s|^${SYSDRIVE}/I/|${SYSDRIVE}/i/|" "s|^${SYSDRIVE}/J/|${SYSDRIVE}/j/|" "s|^${SYSDRIVE}/K/|${SYSDRIVE}/k/|" "s|^${SYSDRIVE}/L/|${SYSDRIVE}/l/|" "s|^${SYSDRIVE}/M/|${SYSDRIVE}/m/|" "s|^${SYSDRIVE}/N/|${SYSDRIVE}/n/|" "s|^${SYSDRIVE}/O/|${SYSDRIVE}/o/|" "s|^${SYSDRIVE}/P/|${SYSDRIVE}/p/|" "s|^${SYSDRIVE}/Q/|${SYSDRIVE}/q/|" "s|^${SYSDRIVE}/R/|${SYSDRIVE}/r/|" "s|^${SYSDRIVE}/S/|${SYSDRIVE}/s/|" "s|^${SYSDRIVE}/T/|${SYSDRIVE}/t/|" "s|^${SYSDRIVE}/U/|${SYSDRIVE}/u/|" "s|^${SYSDRIVE}/V/|${SYSDRIVE}/v/|" "s|^${SYSDRIVE}/W/|${SYSDRIVE}/w/|" "s|^${SYSDRIVE}/X/|${SYSDRIVE}/x/|" "s|^${SYSDRIVE}/Y/|${SYSDRIVE}/y/|" "s|^${SYSDRIVE}/Z/|${SYSDRIVE}/z/|"
-    ;;
-    win*)  add_to_script "s|^a:|A:|" "s|^b:|B:|" "s|^c:|C:|" "s|^d:|D:|" "s|^e:|E:|" "s|^f:|F:|" "s|^g:|G:|" "s|^h:|H:|" "s|^i:|I:|" "s|^j:|J:|" "s|^k:|K:|" "s|^l:|L:|" "s|^m:|M:|" "s|^n:|N:|" "s|^o:|O:|" "s|^p:|P:|" "s|^q:|Q:|" "s|^r:|R:|" "s|^s:|S:|" "s|^t:|T:|" "s|^u:|U:|" "s|^v:|V:|" "s|^w:|W:|" "s|^x:|X:|" "s|^y:|Y:|" "s|^z:|Z:|" ;;
-  esac
-  #echo "SCRIPT=$SCRIPT" 1>&2
- (${SED-sed} "$SCRIPT" "$@")
- )
 }
